@@ -1,21 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactElement } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { fireEvent, screen } from '@testing-library/react-native';
 
-import { Button, darkTheme, lightTheme, Screen, Text, ThemeProvider } from '../index';
-
-const metrics = {
-  frame: { x: 0, y: 0, width: 390, height: 844 },
-  insets: { top: 24, left: 0, right: 0, bottom: 16 },
-};
-
-function renderWithProviders(ui: ReactElement, colorScheme: 'light' | 'dark' = 'light') {
-  return render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <ThemeProvider colorScheme={colorScheme}>{ui}</ThemeProvider>
-    </SafeAreaProvider>,
-  );
-}
+import { renderWithProviders } from '../../testing/renderWithProviders';
+import { Button, darkTheme, lightTheme, Screen, sizes, Text } from '../index';
 
 describe('Text', () => {
   it('renders children with the variant style and theme color', async () => {
@@ -36,10 +22,12 @@ describe('Text', () => {
 });
 
 describe('Button', () => {
-  it('calls onPress when pressed', async () => {
+  it('calls onPress when pressed and uses the control height token', async () => {
     const onPress = jest.fn();
     await renderWithProviders(<Button title="Continue" onPress={onPress} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    const button = screen.getByRole('button', { name: 'Continue' });
+    expect(button).toHaveStyle({ minHeight: sizes.controlMd });
+    await fireEvent.press(button);
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
@@ -74,9 +62,9 @@ describe('Screen', () => {
     });
   });
 
-  it('supports scrollable content', async () => {
+  it('supports scrollable content without keyboard avoidance', async () => {
     await renderWithProviders(
-      <Screen scrollable>
+      <Screen scrollable avoidKeyboard={false}>
         <Text>Scrollable</Text>
       </Screen>,
     );

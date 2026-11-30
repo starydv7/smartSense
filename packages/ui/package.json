@@ -19,6 +19,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest"
   },
+  "dependencies": {
+    "@smartsense/types": "workspace:*"
+  },
   "peerDependencies": {
     "react": "*",
     "react-native": "*",

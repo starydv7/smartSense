@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Node types are needed only by the test driver in testing/. ESLint blocks node:*
+    // imports in src/, which must run under React Native.
+    "types": ["jest", "node"]
+  },
+  "include": ["src", "testing"]
+}

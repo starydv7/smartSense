@@ -24,9 +24,13 @@
     "@smartsense/types": "workspace:*"
   },
   "peerDependencies": {
+    "@react-native-community/netinfo": ">=12.0.0",
+    "react": "*",
     "react-native": "*"
   },
   "devDependencies": {
+    "@react-native-community/netinfo": "12.0.1",
+    "@testing-library/react-native": "^14.1.0",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
     "expo": "~58.1.0",
@@ -34,6 +38,7 @@
     "jest-expo": "~58.0.16",
     "react": "19.3.0",
     "react-native": "0.88.1",
+    "test-renderer": "1.3.0",
     "typescript": "~6.0.3"
   }
 }

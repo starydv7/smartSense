@@ -1,18 +1,33 @@
 import * as platform from '../index';
 
+jest.mock('@react-native-community/netinfo', () => jest.requireActual('../../testing/fakeNetInfo'));
+
 // The `jest-expo/android` preset sets Platform.OS to "android".
 describe('@smartsense/platform', () => {
   it('exposes the intended runtime exports', () => {
     expect(Object.keys(platform).sort()).toEqual(
       [
+        'UNKNOWN_CONNECTIVITY',
+        'checkPermission',
+        'fetchConnectivity',
+        'getAppLifecycleState',
         'getPlatformCapabilities',
         'getPlatformInfo',
         'hasCapability',
         'isAndroid',
         'isIOS',
         'isWeb',
+        'normalizePermission',
+        'openAppSettings',
         'platformSelect',
+        'requestPermission',
         'requireCapability',
+        'subscribeToAppState',
+        'subscribeToConnectivity',
+        'toConnectivityState',
+        'useAppLifecycle',
+        'useAppLifecycleState',
+        'usePermission',
       ].sort(),
     );
   });

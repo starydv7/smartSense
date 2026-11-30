@@ -29,8 +29,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundColor: '#0F766E',
     },
   },
-  plugins: ['expo-router'],
-  extra: {
-    appEnv: process.env.EXPO_PUBLIC_APP_ENV ?? 'development',
+  plugins: ['expo-router', 'expo-sqlite'],
+  experiments: {
+    // Generates route types into .expo/types so `router.push` and `<Link>` hrefs are checked.
+    typedRoutes: true,
   },
 });

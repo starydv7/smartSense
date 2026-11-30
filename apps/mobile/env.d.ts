@@ -7,5 +7,7 @@ declare namespace NodeJS {
   interface ProcessEnv {
     /** Deployment environment: "development" | "preview" | "production". */
     readonly EXPO_PUBLIC_APP_ENV?: string;
+    /** Minimum log level: "debug" | "info" | "warn" | "error". */
+    readonly EXPO_PUBLIC_LOG_LEVEL?: string;
   }
 }

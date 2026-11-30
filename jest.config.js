@@ -5,8 +5,12 @@
  * @type {import('jest').Config}
  */
 module.exports = {
+  // A global option: per-project values are ignored when running all projects.
+  // The first React Native render in each worker includes a cold Babel transform.
+  testTimeout: 30000,
   projects: [
     '<rootDir>/packages/core',
+    '<rootDir>/packages/database',
     '<rootDir>/packages/platform',
     '<rootDir>/packages/ui',
     '<rootDir>/apps/mobile',

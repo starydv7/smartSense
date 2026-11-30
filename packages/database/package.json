@@ -1,0 +1,46 @@
+{
+  "name": "@smartsense/database",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline-first SQLite data engine for SmartSense: migrations, transactions, repositories, autosave and JSON export/import.",
+  "license": "Apache-2.0",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./expo": "./src/expo.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "!src/**/__tests__"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@smartsense/core": "workspace:*",
+    "@smartsense/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "expo-sqlite": ">=58.0.0"
+  },
+  "peerDependenciesMeta": {
+    "expo-sqlite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@babel/core": "^7.28.0",
+    "@babel/preset-env": "^7.28.0",
+    "@babel/preset-typescript": "^7.27.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.13.0",
+    "babel-jest": "^30.0.0",
+    "expo-sqlite": "~58.0.18",
+    "jest": "^30.5.2",
+    "typescript": "~6.0.3"
+  }
+}

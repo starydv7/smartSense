@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { type Edge, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../theme/ThemeProvider';
@@ -14,6 +21,8 @@ export interface ScreenProps {
   readonly edges?: readonly Edge[];
   readonly style?: StyleProp<ViewStyle>;
   readonly contentContainerStyle?: StyleProp<ViewStyle>;
+  /** Shrinks content above the on-screen keyboard. Defaults to `true`. */
+  readonly avoidKeyboard?: boolean;
   readonly testID?: string;
 }
 
@@ -30,6 +39,7 @@ export function Screen({
   edges = allEdges,
   style,
   contentContainerStyle,
+  avoidKeyboard = true,
   testID,
 }: ScreenProps) {
   const { colors, spacing } = useTheme();
@@ -45,20 +55,29 @@ export function Screen({
     ? { paddingHorizontal: spacing.xl, paddingVertical: spacing.xl }
     : null;
 
+  const content = scrollable ? (
+    <ScrollView
+      contentContainerStyle={[styles.grow, paddingStyle, contentContainerStyle]}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+    >
+      {children}
+    </ScrollView>
+  ) : (
+    <View style={[styles.grow, paddingStyle, contentContainerStyle]}>{children}</View>
+  );
+
   return (
     <View
       testID={testID}
       style={[styles.root, { backgroundColor: colors.background }, insetStyle, style]}
     >
-      {scrollable ? (
-        <ScrollView
-          contentContainerStyle={[styles.grow, paddingStyle, contentContainerStyle]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {children}
-        </ScrollView>
+      {avoidKeyboard ? (
+        <KeyboardAvoidingView behavior="padding" style={styles.root}>
+          {content}
+        </KeyboardAvoidingView>
       ) : (
-        <View style={[styles.grow, paddingStyle, contentContainerStyle]}>{children}</View>
+        content
       )}
     </View>
   );

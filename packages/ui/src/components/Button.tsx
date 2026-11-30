@@ -39,7 +39,7 @@ export function Button({
   accessibilityLabel,
   ...rest
 }: ButtonProps) {
-  const { colors, spacing, radius } = useTheme();
+  const { colors, spacing, radius, sizes } = useTheme();
   const inactive = disabled === true || loading;
 
   const background = {
@@ -66,7 +66,7 @@ export function Button({
         {
           borderRadius: radius.md,
           paddingHorizontal: size === 'large' ? spacing.xl : spacing.lg,
-          minHeight: size === 'large' ? 52 : 44,
+          minHeight: size === 'large' ? sizes.controlLg : sizes.controlMd,
           backgroundColor: inactive
             ? variant === 'ghost'
               ? 'transparent'

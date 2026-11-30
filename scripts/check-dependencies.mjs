@@ -20,7 +20,14 @@ const allowed = {
   '@smartsense/core': ['@smartsense/types'],
   '@smartsense/ui': ['@smartsense/core', '@smartsense/types'],
   '@smartsense/platform': ['@smartsense/core', '@smartsense/types'],
-  mobile: ['@smartsense/core', '@smartsense/types', '@smartsense/ui', '@smartsense/platform'],
+  '@smartsense/database': ['@smartsense/core', '@smartsense/types'],
+  mobile: [
+    '@smartsense/core',
+    '@smartsense/types',
+    '@smartsense/ui',
+    '@smartsense/platform',
+    '@smartsense/database',
+  ],
 };
 
 const workspaceDirs = ['apps', 'packages'].flatMap((group) =>

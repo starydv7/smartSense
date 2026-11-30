@@ -95,13 +95,22 @@ module.exports = defineConfig([
     rules: restrict(['@smartsense/ui'], '@smartsense/platform may depend only on core and types.'),
   },
 
+  {
+    files: ['packages/database/src/**/*.ts'],
+    ignores: ['packages/database/src/**/__tests__/**'],
+    rules: restrict(
+      ['@smartsense/ui', '@smartsense/platform', 'react', 'react-native', 'node:*'],
+      '@smartsense/database runs under React Native and depends only on core and types. Native SQLite is reached through the driver in ./expo.',
+    ),
+  },
+
   // The app logger and CLI scripts are the only places allowed to write to the console.
   {
     files: ['apps/mobile/services/logger.ts', 'scripts/**'],
     rules: { 'no-console': 'off' },
   },
   {
-    files: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
+    files: ['**/__tests__/**', '**/*.test.{ts,tsx}', '**/testing/**', '**/jest.setup.js'],
     languageOptions: { globals: { jest: 'readonly', describe: 'readonly', it: 'readonly' } },
   },
 

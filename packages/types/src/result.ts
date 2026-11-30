@@ -24,7 +24,9 @@ export type AppErrorCode =
   | 'UNSUPPORTED'
   | 'PERMISSION_DENIED'
   | 'TIMEOUT'
-  | 'INVARIANT';
+  | 'INVARIANT'
+  | 'CONFIGURATION'
+  | 'DATABASE';
 
 /** Serializable description of an application error. */
 export interface AppErrorShape {

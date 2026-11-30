@@ -26,6 +26,20 @@ export const radius = {
 
 export type RadiusToken = keyof typeof radius;
 
+/** Component dimensions. Control heights meet the 44pt / 48dp minimum touch target. */
+export const sizes = {
+  controlMd: 48,
+  controlLg: 56,
+  /** Checkbox and radio indicator. */
+  indicator: 22,
+  /** Inner dot of a selected radio. */
+  indicatorDot: 10,
+  borderWidth: 1,
+  focusBorderWidth: 2,
+} as const;
+
+export type SizeToken = keyof typeof sizes;
+
 export type ElevationToken = 'none' | 'low' | 'medium' | 'high';
 
 type ElevationStyle = Pick<

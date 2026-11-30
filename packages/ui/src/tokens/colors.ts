@@ -47,6 +47,9 @@ export interface ColorTokens {
   readonly success: string;
   readonly disabled: string;
   readonly onDisabled: string;
+  readonly placeholder: string;
+  /** Scrim behind modals and sheets. */
+  readonly overlay: string;
 }
 
 export const lightColors: ColorTokens = {
@@ -68,6 +71,8 @@ export const lightColors: ColorTokens = {
   success: palette.green600,
   disabled: palette.gray200,
   onDisabled: palette.gray500,
+  placeholder: palette.gray500,
+  overlay: 'rgba(2, 6, 23, 0.5)',
 };
 
 export const darkColors: ColorTokens = {
@@ -89,4 +94,6 @@ export const darkColors: ColorTokens = {
   success: palette.green400,
   disabled: palette.gray800,
   onDisabled: palette.gray500,
+  placeholder: palette.gray500,
+  overlay: 'rgba(0, 0, 0, 0.6)',
 };

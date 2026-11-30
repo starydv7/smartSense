@@ -1,0 +1,44 @@
+{
+  "name": "mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SmartSense Expo application shell.",
+  "license": "Apache-2.0",
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "android:native": "expo run:android",
+    "prebuild": "expo prebuild --clean",
+    "doctor": "npx expo-doctor@latest",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@smartsense/core": "workspace:*",
+    "@smartsense/platform": "workspace:*",
+    "@smartsense/types": "workspace:*",
+    "@smartsense/ui": "workspace:*",
+    "expo": "~58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.0.33",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1"
+  },
+  "devDependencies": {
+    "@testing-library/react-native": "^14.1.0",
+    "@types/jest": "^30.0.0",
+    "@types/react": "~19.3.0",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.16",
+    "test-renderer": "1.3.0",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@smartsense/platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mobile platform abstractions and capability checks for SmartSense.",
+  "license": "Apache-2.0",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "!src/**/__tests__"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@smartsense/core": "workspace:*",
+    "@smartsense/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/react": "~19.3.0",
+    "expo": "~58.1.0",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.16",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "typescript": "~6.0.3"
+  }
+}

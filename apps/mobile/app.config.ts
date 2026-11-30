@@ -1,0 +1,36 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+/**
+ * Expo app configuration. Native `android/` and `ios/` folders are generated from
+ * this file with `expo prebuild` (Continuous Native Generation) and are not committed.
+ *
+ * NOTE: `android.package` and `ios.bundleIdentifier` are placeholders. Replace them
+ * with identifiers owned by the publishing organization before any store release;
+ * they cannot be changed after publishing.
+ */
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: 'SmartSense',
+  slug: 'smartsense',
+  version: '0.1.0',
+  orientation: 'portrait',
+  icon: './assets/images/icon.png',
+  scheme: 'smartsense',
+  userInterfaceStyle: 'automatic',
+  ios: {
+    supportsTablet: true,
+    bundleIdentifier: 'com.smartsense.mobile',
+  },
+  android: {
+    package: 'com.smartsense.mobile',
+    versionCode: 1,
+    adaptiveIcon: {
+      foregroundImage: './assets/images/adaptive-icon.png',
+      backgroundColor: '#0F766E',
+    },
+  },
+  plugins: ['expo-router'],
+  extra: {
+    appEnv: process.env.EXPO_PUBLIC_APP_ENV ?? 'development',
+  },
+});

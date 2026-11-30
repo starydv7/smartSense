@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+
+# React Native and Metro work most reliably with a flat node_modules layout.
+# See docs/ARCHITECTURE.md ("Dependency installation layout").
+nodeLinker: hoisted
+
+# Dependency lifecycle scripts are blocked by default. List each package explicitly.
+# @parcel/watcher ships prebuilt binaries, so its install script is not needed.
+allowBuilds:
+  '@parcel/watcher': false

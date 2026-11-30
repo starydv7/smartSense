@@ -1,0 +1,9 @@
+node_modules/
+pnpm-lock.yaml
+coverage/
+dist/
+.expo/
+apps/mobile/android/
+apps/mobile/ios/
+expo-env.d.ts
+LICENSE

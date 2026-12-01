@@ -34,6 +34,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-sqlite',
     '@react-native-community/datetimepicker',
     [
+      'expo-speech-recognition',
+      {
+        microphonePermission: 'SmartSense listens to your spoken survey answers.',
+        speechRecognitionPermission: 'SmartSense turns your spoken survey answers into text.',
+      },
+    ],
+    [
       'expo-image-picker',
       {
         cameraPermission: 'SmartSense uses the camera to photograph prescriptions.',

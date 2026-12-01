@@ -12,9 +12,33 @@ export function toEnglishDigits(text: string): string {
  * Needs review by a Kannada speaker before production use.
  */
 export const KANNADA_LETTER_NAMES: Readonly<Record<string, string>> = {
-  ಎ: 'A', ಬಿ: 'B', ಸಿ: 'C', ಡಿ: 'D', ಇ: 'E', ಎಫ್: 'F', ಜಿ: 'G', ಎಚ್: 'H', ಐ: 'I', ಜೆ: 'J',
-  ಕೆ: 'K', ಎಲ್: 'L', ಎಂ: 'M', ಎನ್: 'N', ಒ: 'O', ಪಿ: 'P', ಕ್ಯೂ: 'Q', ಆರ್: 'R', ಎಸ್: 'S',
-  ಟಿ: 'T', ಯು: 'U', ವಿ: 'V', ಡಬ್ಲ್ಯೂ: 'W', ಎಕ್ಸ್: 'X', ವೈ: 'Y', ಝಡ್: 'Z', ಜೆಡ್: 'Z',
+  ಎ: 'A',
+  ಬಿ: 'B',
+  ಸಿ: 'C',
+  ಡಿ: 'D',
+  ಇ: 'E',
+  ಎಫ್: 'F',
+  ಜಿ: 'G',
+  ಎಚ್: 'H',
+  ಐ: 'I',
+  ಜೆ: 'J',
+  ಕೆ: 'K',
+  ಎಲ್: 'L',
+  ಎಂ: 'M',
+  ಎನ್: 'N',
+  ಒ: 'O',
+  ಪಿ: 'P',
+  ಕ್ಯೂ: 'Q',
+  ಆರ್: 'R',
+  ಎಸ್: 'S',
+  ಟಿ: 'T',
+  ಯು: 'U',
+  ವಿ: 'V',
+  ಡಬ್ಲ್ಯೂ: 'W',
+  ಎಕ್ಸ್: 'X',
+  ವೈ: 'Y',
+  ಝಡ್: 'Z',
+  ಜೆಡ್: 'Z',
 };
 
 /**
@@ -28,7 +52,9 @@ export function toCode(text: string, convertLetters: boolean): string {
     .normalize('NFC')
     .trim()
     .split(/\s+/)
-    .map((word) => (convertLetters ? (KANNADA_LETTER_NAMES[word.replace(/[\u200c\u200d]/g, '')] ?? word) : word))
+    .map((word) =>
+      convertLetters ? (KANNADA_LETTER_NAMES[word.replace(/[\u200c\u200d]/g, '')] ?? word) : word,
+    )
     .join('');
 }
 
@@ -36,11 +62,40 @@ export function toCode(text: string, convertLetters: boolean): string {
 // replacing its final vowel sign with the unit's initial vowel, e.g.
 // ಇಪ್ಪತ್ತು + ಐದು -> ಇಪ್ಪತ್ತೈದು. Needs review by a Kannada speaker before production use.
 const units = ['ಸೊನ್ನೆ', 'ಒಂದು', 'ಎರಡು', 'ಮೂರು', 'ನಾಲ್ಕು', 'ಐದು', 'ಆರು', 'ಏಳು', 'ಎಂಟು', 'ಒಂಬತ್ತು'];
-const teens = ['ಹತ್ತು', 'ಹನ್ನೊಂದು', 'ಹನ್ನೆರಡು', 'ಹದಿಮೂರು', 'ಹದಿನಾಲ್ಕು', 'ಹದಿನೈದು', 'ಹದಿನಾರು', 'ಹದಿನೇಳು', 'ಹದಿನೆಂಟು', 'ಹತ್ತೊಂಬತ್ತು'];
+const teens = [
+  'ಹತ್ತು',
+  'ಹನ್ನೊಂದು',
+  'ಹನ್ನೆರಡು',
+  'ಹದಿಮೂರು',
+  'ಹದಿನಾಲ್ಕು',
+  'ಹದಿನೈದು',
+  'ಹದಿನಾರು',
+  'ಹದಿನೇಳು',
+  'ಹದಿನೆಂಟು',
+  'ಹತ್ತೊಂಬತ್ತು',
+];
 const tens: Readonly<Record<number, string>> = {
-  20: 'ಇಪ್ಪತ್ತು', 30: 'ಮೂವತ್ತು', 40: 'ನಲವತ್ತು', 50: 'ಐವತ್ತು', 60: 'ಅರವತ್ತು', 70: 'ಎಪ್ಪತ್ತು', 80: 'ಎಂಬತ್ತು', 90: 'ತೊಂಬತ್ತು',
+  20: 'ಇಪ್ಪತ್ತು',
+  30: 'ಮೂವತ್ತು',
+  40: 'ನಲವತ್ತು',
+  50: 'ಐವತ್ತು',
+  60: 'ಅರವತ್ತು',
+  70: 'ಎಪ್ಪತ್ತು',
+  80: 'ಎಂಬತ್ತು',
+  90: 'ತೊಂಬತ್ತು',
 };
-const vowelSigns: Readonly<Record<string, string>> = { ಅ: '', ಆ: 'ಾ', ಇ: 'ಿ', ಈ: 'ೀ', ಉ: 'ು', ಎ: 'ೆ', ಏ: 'ೇ', ಐ: 'ೈ', ಒ: 'ೊ', ಓ: 'ೋ' };
+const vowelSigns: Readonly<Record<string, string>> = {
+  ಅ: '',
+  ಆ: 'ಾ',
+  ಇ: 'ಿ',
+  ಈ: 'ೀ',
+  ಉ: 'ು',
+  ಎ: 'ೆ',
+  ಏ: 'ೇ',
+  ಐ: 'ೈ',
+  ಒ: 'ೊ',
+  ಓ: 'ೋ',
+};
 
 function fuse(tensWord: string, unitWord: string): string {
   const stem = tensWord.slice(0, -1); // drop the final "ು"
@@ -66,7 +121,12 @@ const numberWords: ReadonlyMap<string, number> = (() => {
  * parts ("ಇಪ್ಪತ್ತು ಐದು") and hundreds ("ನೂರ ಹತ್ತು"). Returns `null` for anything else.
  */
 export function parseKannadaNumber(text: string): number | null {
-  const words = text.normalize('NFC').replace(/[\u200c\u200d]/g, '').trim().split(/\s+/).filter(Boolean);
+  const words = text
+    .normalize('NFC')
+    .replace(/[\u200c\u200d]/g, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   if (words.length === 0) return null;
   let total = 0;
   let rest = words;
@@ -80,7 +140,15 @@ export function parseKannadaNumber(text: string): number | null {
   const [first, second] = values as number[];
   if (values.length === 1) return total + (first ?? 0);
   // Spaced form: a round ten followed by a unit, e.g. "ಇಪ್ಪತ್ತು ಐದು".
-  if (values.length === 2 && first !== undefined && second !== undefined && first >= 20 && first % 10 === 0 && second >= 1 && second <= 9) {
+  if (
+    values.length === 2 &&
+    first !== undefined &&
+    second !== undefined &&
+    first >= 20 &&
+    first % 10 === 0 &&
+    second >= 1 &&
+    second <= 9
+  ) {
     return total + first + second;
   }
   return null;
@@ -112,7 +180,11 @@ export function stripPrefixes(text: string, prefixes: readonly string[]): string
   for (const prefix of prefixes) {
     if (normalizeSpeech(trimmed).startsWith(`${normalizeSpeech(prefix)} `)) {
       const words = normalizeSpeech(prefix).split(' ').length;
-      return trimmed.split(/\s+/).slice(words).join(' ').replace(/^[\s,.:;-]+/, '');
+      return trimmed
+        .split(/\s+/)
+        .slice(words)
+        .join(' ')
+        .replace(/^[\s,.:;-]+/, '');
     }
   }
   return trimmed;
@@ -142,7 +214,8 @@ function optionPhrases(options: readonly ChoiceOption[]): { phrase: string; valu
       add(label, option.value);
       const outside = label.replace(/\([^)]*\)/g, ' ');
       add(outside, option.value);
-      for (const inside of label.match(/\(([^)]*)\)/g) ?? []) add(inside.slice(1, -1), option.value);
+      for (const inside of label.match(/\(([^)]*)\)/g) ?? [])
+        add(inside.slice(1, -1), option.value);
       for (const part of outside.split('/')) add(part, option.value);
     }
     add(option.value, option.value);
@@ -200,9 +273,13 @@ const yesWords = new Set(['yes', 'ಹೌದು']);
 const noWords = new Set(['no', 'ಇಲ್ಲ']);
 
 /** "yes"/"ಹೌದು" -> true, "no"/"ಇಲ್ಲ" -> false, plus the configured labels; otherwise `null`. */
-export function parseYesNo(utterance: string, labels: { yes: readonly string[]; no: readonly string[] }): boolean | null {
+export function parseYesNo(
+  utterance: string,
+  labels: { yes: readonly string[]; no: readonly string[] },
+): boolean | null {
   const text = normalizeSpeech(utterance);
-  const is = (words: Set<string>, extra: readonly string[]) => words.has(text) || extra.some((label) => normalizeSpeech(label) === text);
+  const is = (words: Set<string>, extra: readonly string[]) =>
+    words.has(text) || extra.some((label) => normalizeSpeech(label) === text);
   if (is(yesWords, labels.yes)) return true;
   if (is(noWords, labels.no)) return false;
   return null;

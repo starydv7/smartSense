@@ -12,7 +12,12 @@ import type { Result } from '@smartsense/types';
 
 import { checkAnswers, EMPTY_RESPONSE, initialAnswers } from './answers';
 import { computeVisibility, partitionAnswers } from './conditions';
-import type { OptionCatalogs, QuestionnaireDefinition, RepeatInstance, ResponseAnswers } from './definition';
+import type {
+  OptionCatalogs,
+  QuestionnaireDefinition,
+  RepeatInstance,
+  ResponseAnswers,
+} from './definition';
 import { errorWithIssues, type Issue, QuestionnaireError } from './errors';
 import { canonicalJson } from './registry';
 import { parseDefinition } from './schema';
@@ -477,7 +482,12 @@ export function createResponseStore({
         const definition = await definitionFor(tx, row);
         const answers = requireAnswers(definition, row.answers);
         const visibility = computeVisibility(definition, answers);
-        const validation = validateQuestionnaire(definition, answers, { validators, catalogs }, visibility);
+        const validation = validateQuestionnaire(
+          definition,
+          answers,
+          { validators, catalogs },
+          visibility,
+        );
         if (!validation.valid) {
           return err(
             new QuestionnaireError(

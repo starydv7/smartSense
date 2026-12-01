@@ -3,11 +3,21 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 
 import { AppError } from '@smartsense/core';
-import { type NativePermissionResponse, type PermissionDefinition, requestPermission } from '@smartsense/platform';
+import {
+  type NativePermissionResponse,
+  type PermissionDefinition,
+  requestPermission,
+} from '@smartsense/platform';
 import type { PhotoServices } from '@smartsense/questionnaire';
 
-const toNative = (response: { status: string; canAskAgain: boolean }): NativePermissionResponse => ({
-  status: response.status === 'granted' || response.status === 'denied' ? response.status : 'undetermined',
+const toNative = (response: {
+  status: string;
+  canAskAgain: boolean;
+}): NativePermissionResponse => ({
+  status:
+    response.status === 'granted' || response.status === 'denied'
+      ? response.status
+      : 'undetermined',
   canAskAgain: response.canAskAgain,
 });
 
@@ -38,14 +48,21 @@ const libraryPermission: PermissionDefinition = {
  */
 export const photoServices: PhotoServices = {
   async capture(source) {
-    const permission = await requestPermission(source === 'camera' ? cameraPermission : libraryPermission);
+    const permission = await requestPermission(
+      source === 'camera' ? cameraPermission : libraryPermission,
+    );
     if (!permission.ok) throw permission.error;
     if (permission.value.status !== 'granted') {
-      throw new AppError('PERMISSION_DENIED', 'Permission to use the camera or photos was not given.');
+      throw new AppError(
+        'PERMISSION_DENIED',
+        'Permission to use the camera or photos was not given.',
+      );
     }
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7 };
     const result =
-      source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+      source === 'camera'
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
     const asset = result.canceled ? undefined : result.assets[0];
     if (asset === undefined) return null;
 

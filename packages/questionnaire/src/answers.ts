@@ -76,20 +76,25 @@ function cloneValue(value: AnswerValue): AnswerValue {
 function defaultsFor(questions: Iterable<Question>): Answers {
   const answers: Record<string, AnswerValue> = {};
   for (const question of questions) {
-    if (question.defaultValue !== undefined) answers[question.id] = cloneValue(question.defaultValue);
+    if (question.defaultValue !== undefined)
+      answers[question.id] = cloneValue(question.defaultValue);
   }
   return answers;
 }
 
 /** Shared defaults and no instances. Instances get their defaults when added. */
 export function initialAnswers(definition: QuestionnaireDefinition): ResponseAnswers {
-  const shared = definition.sections.filter((section) => section.repeatable !== true).flatMap((s) => s.questions);
+  const shared = definition.sections
+    .filter((section) => section.repeatable !== true)
+    .flatMap((s) => s.questions);
   return { shared: defaultsFor(shared), instances: [] };
 }
 
 /** Next free id of the form `instance-N`, for when no generator is supplied. */
 function sequentialId(response: ResponseAnswers): string {
-  const used = response.instances.map((instance) => Number(/^instance-(\d+)$/.exec(instance.id)?.[1] ?? 0));
+  const used = response.instances.map((instance) =>
+    Number(/^instance-(\d+)$/.exec(instance.id)?.[1] ?? 0),
+  );
   return `instance-${Math.max(0, ...used) + 1}`;
 }
 
@@ -107,18 +112,29 @@ export function addInstance(
       { path: 'instances', message: 'this questionnaire has no repeatable sections' },
     ]);
   }
-  if (instanceId.trim() === '' || response.instances.some((instance) => instance.id === instanceId)) {
+  if (
+    instanceId.trim() === '' ||
+    response.instances.some((instance) => instance.id === instanceId)
+  ) {
     throw errorWithIssues('invalid_answers', 'Cannot add an instance', [
       { path: `instances.${instanceId}`, message: 'needs a new, non-empty id' },
     ]);
   }
-  const answers = defaultsFor(repeatableSections(definition).flatMap((section) => section.questions));
-  return { response: { ...response, instances: [...response.instances, { id: instanceId, answers }] }, instanceId };
+  const answers = defaultsFor(
+    repeatableSections(definition).flatMap((section) => section.questions),
+  );
+  return {
+    response: { ...response, instances: [...response.instances, { id: instanceId, answers }] },
+    instanceId,
+  };
 }
 
 /** Removes a repeat instance and all of its answers. Only ever done on an explicit request. */
 export function removeInstance(response: ResponseAnswers, instanceId: string): ResponseAnswers {
-  return { ...response, instances: response.instances.filter((instance) => instance.id !== instanceId) };
+  return {
+    ...response,
+    instances: response.instances.filter((instance) => instance.id !== instanceId),
+  };
 }
 
 /**
@@ -162,7 +178,11 @@ export function syncInstances(
 }
 
 /** Display name of an instance, e.g. "Household member 2 · Ravi" (from `repeat.titleQuestionId`). */
-export function instanceTitle(definition: QuestionnaireDefinition, response: ResponseAnswers, instanceId: string): string {
+export function instanceTitle(
+  definition: QuestionnaireDefinition,
+  response: ResponseAnswers,
+  instanceId: string,
+): string {
   const index = response.instances.findIndex((instance) => instance.id === instanceId);
   const base = `${definition.repeat?.itemLabel ?? 'Item'} ${index + 1}`;
   const titleId = definition.repeat?.titleQuestionId;
@@ -176,11 +196,18 @@ export function getScopeAnswers(response: ResponseAnswers, instanceId?: string):
   return response.instances.find((instance) => instance.id === instanceId)?.answers ?? {};
 }
 
-export function getAnswer(response: ResponseAnswers, { questionId, instanceId }: AnswerTarget): AnswerValue | undefined {
+export function getAnswer(
+  response: ResponseAnswers,
+  { questionId, instanceId }: AnswerTarget,
+): AnswerValue | undefined {
   return getScopeAnswers(response, instanceId)[questionId];
 }
 
-function withScope(response: ResponseAnswers, instanceId: string | undefined, update: (answers: Answers) => Answers): ResponseAnswers {
+function withScope(
+  response: ResponseAnswers,
+  instanceId: string | undefined,
+  update: (answers: Answers) => Answers,
+): ResponseAnswers {
   if (instanceId === undefined) return { ...response, shared: update(response.shared) };
   return {
     ...response,
@@ -202,15 +229,21 @@ export function setAnswer(
   value: AnswerValue | null,
 ): ResponseAnswers {
   const location = indexQuestions(definition).get(questionId);
-  const fail = (message: string) => errorWithIssues('invalid_answers', 'Cannot set answer', [{ path: questionId, message }]);
+  const fail = (message: string) =>
+    errorWithIssues('invalid_answers', 'Cannot set answer', [{ path: questionId, message }]);
   if (location === undefined) throw fail('is not a question in this questionnaire');
   if (location.repeatable) {
     if (instanceId === undefined) throw fail('is answered per instance; pass an instanceId');
-    if (!response.instances.some((instance) => instance.id === instanceId)) throw fail(`has no instance "${instanceId}"`);
+    if (!response.instances.some((instance) => instance.id === instanceId))
+      throw fail(`has no instance "${instanceId}"`);
   } else if (instanceId !== undefined) {
     throw fail('is answered once per response; do not pass an instanceId');
   }
-  if (value !== null && !matchesAnswerType(location.question.type, value) && !isEmptyAnswer(value)) {
+  if (
+    value !== null &&
+    !matchesAnswerType(location.question.type, value) &&
+    !isEmptyAnswer(value)
+  ) {
     throw fail(`has the wrong value type for a ${location.question.type} question`);
   }
   return withScope(response, instanceId, (answers) => {
@@ -238,11 +271,22 @@ function checkScope(
   for (const [id, value] of Object.entries(input)) {
     const location = index.get(id);
     if (location === undefined) {
-      issues.push({ path: `${path}.${id}`, message: 'is not a question in this questionnaire version' });
+      issues.push({
+        path: `${path}.${id}`,
+        message: 'is not a question in this questionnaire version',
+      });
     } else if (location.repeatable !== repeatable) {
-      issues.push({ path: `${path}.${id}`, message: repeatable ? 'is a shared question, not a per-instance one' : 'is a per-instance question, not a shared one' });
+      issues.push({
+        path: `${path}.${id}`,
+        message: repeatable
+          ? 'is a shared question, not a per-instance one'
+          : 'is a per-instance question, not a shared one',
+      });
     } else if (!matchesAnswerType(location.question.type, value)) {
-      issues.push({ path: `${path}.${id}`, message: `has the wrong value type for a ${location.question.type} question` });
+      issues.push({
+        path: `${path}.${id}`,
+        message: `has the wrong value type for a ${location.question.type} question`,
+      });
     } else {
       answers[id] = cloneValue(value);
     }
@@ -259,11 +303,18 @@ export function checkAnswers(
   definition: QuestionnaireDefinition,
   input: unknown,
   path = 'answers',
-): { readonly ok: true; readonly answers: ResponseAnswers } | { readonly ok: false; readonly issues: Issue[] } {
+):
+  | { readonly ok: true; readonly answers: ResponseAnswers }
+  | { readonly ok: false; readonly issues: Issue[] } {
   const issues: Issue[] = [];
-  if (!isPlainObject(input)) return { ok: false, issues: [{ path, message: 'must be an object with shared and instances' }] };
+  if (!isPlainObject(input))
+    return {
+      ok: false,
+      issues: [{ path, message: 'must be an object with shared and instances' }],
+    };
   for (const key of Object.keys(input)) {
-    if (key !== 'shared' && key !== 'instances') issues.push({ path: `${path}.${key}`, message: 'is not a recognized property' });
+    if (key !== 'shared' && key !== 'instances')
+      issues.push({ path: `${path}.${key}`, message: 'is not a recognized property' });
   }
   const shared = checkScope(definition, input.shared, false, `${path}.shared`, issues);
   const instances: RepeatInstance[] = [];
@@ -271,21 +322,33 @@ export function checkAnswers(
     issues.push({ path: `${path}.instances`, message: 'must be a list' });
   } else {
     if (input.instances.length > 0 && repeatableSections(definition).length === 0) {
-      issues.push({ path: `${path}.instances`, message: 'must be empty: this questionnaire has no repeatable sections' });
+      issues.push({
+        path: `${path}.instances`,
+        message: 'must be empty: this questionnaire has no repeatable sections',
+      });
     }
     const ids = new Set<string>();
     input.instances.forEach((instance: unknown, i) => {
       const at = `${path}.instances[${i}]`;
       if (!isPlainObject(instance)) return issues.push({ path: at, message: 'must be an object' });
       for (const key of Object.keys(instance)) {
-        if (key !== 'id' && key !== 'answers') issues.push({ path: `${at}.${key}`, message: 'is not a recognized property' });
+        if (key !== 'id' && key !== 'answers')
+          issues.push({ path: `${at}.${key}`, message: 'is not a recognized property' });
       }
-      if (typeof instance.id !== 'string' || instance.id.trim() === '' || instance.id.length > 100) {
+      if (
+        typeof instance.id !== 'string' ||
+        instance.id.trim() === '' ||
+        instance.id.length > 100
+      ) {
         return issues.push({ path: `${at}.id`, message: 'must be 1-100 characters' });
       }
-      if (ids.has(instance.id)) return issues.push({ path: `${at}.id`, message: 'duplicates another instance' });
+      if (ids.has(instance.id))
+        return issues.push({ path: `${at}.id`, message: 'duplicates another instance' });
       ids.add(instance.id);
-      instances.push({ id: instance.id, answers: checkScope(definition, instance.answers, true, `${at}.answers`, issues) });
+      instances.push({
+        id: instance.id,
+        answers: checkScope(definition, instance.answers, true, `${at}.answers`, issues),
+      });
     });
   }
   return issues.length === 0 ? { ok: true, answers: { shared, instances } } : { ok: false, issues };

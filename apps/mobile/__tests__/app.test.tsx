@@ -168,7 +168,7 @@ describe('AppBootstrap', () => {
 describe('local database', () => {
   it('opens during startup and is reported in diagnostics', async () => {
     await renderRouter(routes, { initialUrl: '/settings' });
-    expect(await screen.findByText('Ready · schema version 0')).toBeOnTheScreen();
+    expect(await screen.findByText('Ready · schema version 1')).toBeOnTheScreen();
     expect(useAppStore.getState().databaseInfo).toMatchObject({ name: 'smartsense.db' });
   });
 });

@@ -6,6 +6,9 @@ describe('@smartsense/ui public API', () => {
       [
         'Button',
         'Checkbox',
+        'DateField',
+        'fromIsoDate',
+        'toIsoDate',
         'ErrorBoundary',
         'ErrorView',
         'FieldLabel',

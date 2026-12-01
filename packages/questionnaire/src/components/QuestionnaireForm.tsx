@@ -121,7 +121,9 @@ export function QuestionnaireForm({
                   value={questionnaire.getAnswer(question.id, instanceId)}
                   onChange={(value) => questionnaire.setAnswer(question.id, value, instanceId)}
                   options={questionnaire.optionsFor(question.id, instanceId)}
-                  {...(definition.yesNoLabels === undefined ? {} : { yesNoLabels: definition.yesNoLabels })}
+                  {...(definition.yesNoLabels === undefined
+                    ? {}
+                    : { yesNoLabels: definition.yesNoLabels })}
                   autoFocus={
                     questionnaire.focus?.questionId === question.id &&
                     questionnaire.focus.instanceId === instanceId

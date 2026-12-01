@@ -110,14 +110,18 @@ describe('initializeApp', () => {
 });
 
 describe('app database', () => {
-  it('opens offline with only the engine metadata and supports transactions', async () => {
+  it('opens offline with the engine metadata and generic questionnaire tables, and supports transactions', async () => {
     const result = await database.open();
-    expect(result).toMatchObject({ ok: true, value: { name: 'smartsense.db', schemaVersion: 0 } });
+    expect(result).toMatchObject({ ok: true, value: { name: 'smartsense.db', schemaVersion: 1 } });
 
     const tables = await database.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
     );
-    expect(tables.map((table) => table.name)).toEqual(['_smartsense_migrations']);
+    expect(tables.map((table) => table.name)).toEqual([
+      '_smartsense_migrations',
+      'questionnaire_definitions',
+      'questionnaire_responses',
+    ]);
     await expect(database.transaction(async (tx) => tx.first('SELECT 1 AS one'))).resolves.toEqual({
       one: 1,
     });

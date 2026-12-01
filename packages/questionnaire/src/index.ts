@@ -92,23 +92,37 @@ export {
   type SectionStatus,
 } from './progress';
 export {
+  type AnswerUnderstanding,
+  applyInterpretation,
   type AskedQuestion,
   changeAnswer,
   confirm,
+  type ConversationCommand,
   type ConversationContext,
   type ConversationEvent,
   type ConversationState,
   type ConversationStep,
   currentQuestion,
   type Cursor,
+  describeAnswer,
   goBack,
   goTo,
-  hear,
+  type Interpretation,
+  interpretAnswer,
   listSteps,
+  parseCommand,
   type PendingAnswer,
   propose,
+  respond,
+  ruleBasedUnderstanding,
+  runCommand,
+  skip,
   startConversation,
+  type UnderstandingRequest,
+  understandingRequest,
 } from './conversation';
+export { eventReply, questionPrompt, shouldAsk } from './prompts';
+export type { SpeechRecognizer, SpeechSynthesizer, SurveyLanguage } from './speech';
 export {
   KANNADA_LETTER_NAMES,
   matchOptions,
@@ -121,7 +135,13 @@ export {
   toCode,
   toEnglishDigits,
 } from './language';
-export { buildPayload, type PayloadOptions, type SubmissionPayload, toRecords, type UnmappedAnswer } from './payload';
+export {
+  buildPayload,
+  type PayloadOptions,
+  type SubmissionPayload,
+  toRecords,
+  type UnmappedAnswer,
+} from './payload';
 export {
   errorWithIssues,
   type Issue,
@@ -161,8 +181,15 @@ export {
   UnsupportedQuestion,
 } from './components/QuestionField';
 export { QuestionnaireForm, type QuestionnaireFormProps } from './components/QuestionnaireForm';
-export { QuestionnaireReview, type QuestionnaireReviewProps } from './components/QuestionnaireReview';
-export { ConversationPanel, type ConversationPanelProps } from './components/ConversationPanel';
+export {
+  QuestionnaireReview,
+  type QuestionnaireReviewProps,
+} from './components/QuestionnaireReview';
+export {
+  ConversationalSurvey,
+  type ConversationalSurveyProps,
+} from './components/ConversationalSurvey';
+export { SurveyReview, type SurveyReviewProps } from './components/SurveyReview';
 export {
   type QuestionnaireController,
   type QuestionnaireMode,

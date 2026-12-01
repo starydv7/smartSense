@@ -25,14 +25,41 @@ const maxConditionDepth = 8;
 const maxTextLength = 1000;
 
 const validationCodes: ReadonlySet<string> = new Set<ValidationCode>([
-  'required', 'type', 'pattern', 'min_length', 'max_length', 'min', 'max', 'integer', 'date',
-  'min_date', 'max_date', 'option', 'min_selected', 'max_selected', 'unreviewed',
-  'instance_count', 'custom',
+  'required',
+  'type',
+  'pattern',
+  'min_length',
+  'max_length',
+  'min',
+  'max',
+  'integer',
+  'date',
+  'min_date',
+  'max_date',
+  'option',
+  'min_selected',
+  'max_selected',
+  'unreviewed',
+  'instance_count',
+  'custom',
 ]);
 
 const commonQuestionKeys = [
-  'id', 'type', 'label', 'labelKn', 'helpText', 'placeholder', 'required', 'defaultValue',
-  'visibleWhen', 'customRules', 'messages', 'dbKey', 'inapplicableValue', 'voice', 'metadata',
+  'id',
+  'type',
+  'label',
+  'labelKn',
+  'helpText',
+  'placeholder',
+  'required',
+  'defaultValue',
+  'visibleWhen',
+  'customRules',
+  'messages',
+  'dbKey',
+  'inapplicableValue',
+  'voice',
+  'metadata',
 ];
 
 const choiceKeys = ['options', 'catalog', 'searchable', 'codeKey'];
@@ -102,23 +129,36 @@ class Checker {
     if (value !== undefined && typeof value !== 'boolean') this.add(path, 'must be true or false');
   }
 
-  wholeNumber(value: unknown, path: string, min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER) {
+  wholeNumber(
+    value: unknown,
+    path: string,
+    min = Number.MIN_SAFE_INTEGER,
+    max = Number.MAX_SAFE_INTEGER,
+  ) {
     if (value === undefined) return;
     if (!Number.isSafeInteger(value) || (value as number) < min || (value as number) > max) {
-      this.add(path, min === Number.MIN_SAFE_INTEGER ? 'must be a whole number' : `must be a whole number from ${min} to ${max}`);
+      this.add(
+        path,
+        min === Number.MIN_SAFE_INTEGER
+          ? 'must be a whole number'
+          : `must be a whole number from ${min} to ${max}`,
+      );
     }
   }
 
   range(min: unknown, max: unknown, path: string) {
-    if (typeof min === 'number' && typeof max === 'number' && min > max) this.add(path, 'minimum must not be greater than maximum');
-    if (typeof min === 'string' && typeof max === 'string' && min > max) this.add(path, 'earliest date must not be after latest date');
+    if (typeof min === 'number' && typeof max === 'number' && min > max)
+      this.add(path, 'minimum must not be greater than maximum');
+    if (typeof min === 'string' && typeof max === 'string' && min > max)
+      this.add(path, 'earliest date must not be after latest date');
   }
 
   metadata(value: unknown, path: string) {
     if (value === undefined) return;
     if (!isPlainObject(value)) return this.add(path, 'must be an object');
     for (const [key, entry] of Object.entries(value)) {
-      if (!['string', 'number', 'boolean'].includes(typeof entry)) this.add(`${path}.${key}`, 'must be text, a number or true/false');
+      if (!['string', 'number', 'boolean'].includes(typeof entry))
+        this.add(`${path}.${key}`, 'must be text, a number or true/false');
     }
   }
 
@@ -126,9 +166,11 @@ class Checker {
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
     if (typeof value === 'number' && Number.isFinite(value)) return;
     if (depth > 10) return this.add(path, 'is nested too deeply');
-    if (Array.isArray(value)) return value.forEach((item, i) => this.json(item, `${path}[${i}]`, depth + 1));
+    if (Array.isArray(value))
+      return value.forEach((item, i) => this.json(item, `${path}[${i}]`, depth + 1));
     if (isPlainObject(value)) {
-      for (const [key, entry] of Object.entries(value)) this.json(entry, `${path}.${key}`, depth + 1);
+      for (const [key, entry] of Object.entries(value))
+        this.json(entry, `${path}.${key}`, depth + 1);
       return;
     }
     this.add(path, 'must be plain JSON data');
@@ -151,7 +193,11 @@ class Checker {
       const at = `${path}[${i}]`;
       if (!isPlainObject(option)) return this.add(at, 'must be an object');
       this.keys(option, ['value', 'label', 'labelKn', 'code', 'parent'], at);
-      if (typeof option.value !== 'string' || option.value.trim() === '' || option.value.length > 200) {
+      if (
+        typeof option.value !== 'string' ||
+        option.value.trim() === '' ||
+        option.value.length > 200
+      ) {
         this.add(`${at}.value`, 'must be non-empty text of at most 200 characters');
       } else if (values.has(option.value)) {
         this.add(`${at}.value`, 'duplicates another option');
@@ -168,13 +214,17 @@ class Checker {
 
   condition(value: unknown, path: string, ownId: string, depth = 0): void {
     if (!isPlainObject(value)) return this.add(path, 'must be a condition object');
-    if (depth >= maxConditionDepth) return this.add(path, `is nested more than ${maxConditionDepth} levels`);
+    if (depth >= maxConditionDepth)
+      return this.add(path, `is nested more than ${maxConditionDepth} levels`);
     for (const group of ['all', 'any'] as const) {
       if (group in value) {
         this.keys(value, [group], path);
         const parts = value[group];
-        if (!Array.isArray(parts) || parts.length === 0) return this.add(`${path}.${group}`, 'must be a non-empty list of conditions');
-        parts.forEach((part: unknown, i) => this.condition(part, `${path}.${group}[${i}]`, ownId, depth + 1));
+        if (!Array.isArray(parts) || parts.length === 0)
+          return this.add(`${path}.${group}`, 'must be a non-empty list of conditions');
+        parts.forEach((part: unknown, i) =>
+          this.condition(part, `${path}.${group}[${i}]`, ownId, depth + 1),
+        );
         return;
       }
     }
@@ -197,7 +247,8 @@ class Checker {
     const at = `${path}.op`;
     const checkOption = (option: unknown) => {
       if (typeof option !== 'string') return this.add(`${path}.value`, 'must be an option value');
-      if (target.options !== null && !target.options.has(option)) this.add(`${path}.value`, "must be one of the question's option values");
+      if (target.options !== null && !target.options.has(option))
+        this.add(`${path}.value`, "must be one of the question's option values");
     };
     switch (op) {
       case 'is_empty':
@@ -210,23 +261,31 @@ class Checker {
       case 'lte':
         this.keys(value, ['question', 'op', 'value'], path);
         if (target.type !== 'number') return this.add(at, `"${op}" needs a number question`);
-        if (typeof value.value !== 'number' || !Number.isFinite(value.value)) this.add(`${path}.value`, 'must be a number');
+        if (typeof value.value !== 'number' || !Number.isFinite(value.value))
+          this.add(`${path}.value`, 'must be a number');
         return;
       case 'includes':
       case 'excludes':
         this.keys(value, ['question', 'op', 'value'], path);
-        if (target.type !== 'multi_choice') return this.add(at, `"${op}" needs a multi_choice question`);
+        if (target.type !== 'multi_choice')
+          return this.add(at, `"${op}" needs a multi_choice question`);
         return checkOption(value.value);
       case 'equals':
       case 'not_equals':
         this.keys(value, ['question', 'op', 'value'], path);
-        if (target.type === 'multi_choice') return this.add(at, 'use "includes" or "excludes" for multi_choice questions');
-        if (target.type === 'photo') return this.add(at, 'use "is_empty" or "not_empty" for photo questions');
-        if (!matchesAnswerType(target.type, value.value)) return this.add(`${path}.value`, `must be a valid answer for a ${target.type} question`);
+        if (target.type === 'multi_choice')
+          return this.add(at, 'use "includes" or "excludes" for multi_choice questions');
+        if (target.type === 'photo')
+          return this.add(at, 'use "is_empty" or "not_empty" for photo questions');
+        if (!matchesAnswerType(target.type, value.value))
+          return this.add(`${path}.value`, `must be a valid answer for a ${target.type} question`);
         if (target.type === 'single_choice') checkOption(value.value);
         return;
       default:
-        this.add(at, 'must be one of equals, not_equals, is_empty, not_empty, gt, gte, lt, lte, includes, excludes');
+        this.add(
+          at,
+          'must be one of equals, not_equals, is_empty, not_empty, gt, gte, lt, lte, includes, excludes',
+        );
     }
   }
 
@@ -234,7 +293,10 @@ class Checker {
     if (!isPlainObject(value)) return this.add(path, 'must be an object');
     const { type } = value;
     if (typeof type !== 'string' || !(QUESTION_TYPES as readonly string[]).includes(type)) {
-      this.add(`${path}.type`, `is not a supported question type (${String(type)}); supported: ${QUESTION_TYPES.join(', ')}`);
+      this.add(
+        `${path}.type`,
+        `is not a supported question type (${String(type)}); supported: ${QUESTION_TYPES.join(', ')}`,
+      );
       return;
     }
     const questionType = type as QuestionType;
@@ -253,8 +315,10 @@ class Checker {
     this.field(value.dbKey, `${path}.dbKey`);
     if (value.inapplicableValue !== undefined) {
       this.json(value.inapplicableValue, `${path}.inapplicableValue`);
-      if (value.dbKey === undefined) this.add(`${path}.inapplicableValue`, 'needs a dbKey to be submitted under');
-      if (value.visibleWhen === undefined) this.add(`${path}.inapplicableValue`, 'only applies to conditional questions');
+      if (value.dbKey === undefined)
+        this.add(`${path}.inapplicableValue`, 'needs a dbKey to be submitted under');
+      if (value.visibleWhen === undefined)
+        this.add(`${path}.inapplicableValue`, 'only applies to conditional questions');
     }
     this.metadata(value.metadata, `${path}.metadata`);
 
@@ -262,7 +326,8 @@ class Checker {
       if (!isPlainObject(value.messages)) this.add(`${path}.messages`, 'must be an object');
       else {
         for (const [code, message] of Object.entries(value.messages)) {
-          if (!validationCodes.has(code)) this.add(`${path}.messages.${code}`, 'is not a validation code');
+          if (!validationCodes.has(code))
+            this.add(`${path}.messages.${code}`, 'is not a validation code');
           else this.text(message, `${path}.messages.${code}`, true);
         }
       }
@@ -275,8 +340,12 @@ class Checker {
           const at = `${path}.customRules[${i}]`;
           if (!isPlainObject(rule)) return this.add(at, 'must be an object');
           this.keys(rule, ['name', 'params', 'message'], at);
-          if (typeof rule.name !== 'string' || rule.name === '') this.add(`${at}.name`, 'must be a validator name');
-          else if (this.settings.validators !== undefined && !(rule.name in this.settings.validators)) {
+          if (typeof rule.name !== 'string' || rule.name === '')
+            this.add(`${at}.name`, 'must be a validator name');
+          else if (
+            this.settings.validators !== undefined &&
+            !(rule.name in this.settings.validators)
+          ) {
             this.add(`${at}.name`, `refers to validator "${rule.name}", which is not registered`);
           }
           if (rule.params !== undefined) this.json(rule.params, `${at}.params`);
@@ -292,16 +361,29 @@ class Checker {
         this.wholeNumber(value.minLength, `${path}.minLength`, 0, 100000);
         this.wholeNumber(value.maxLength, `${path}.maxLength`, 0, 100000);
         this.range(value.minLength, value.maxLength, path);
-        if (value.charset !== undefined && value.charset !== 'digits' && value.charset !== 'alphanumeric') {
+        if (
+          value.charset !== undefined &&
+          value.charset !== 'digits' &&
+          value.charset !== 'alphanumeric'
+        ) {
           this.add(`${path}.charset`, 'must be "digits" or "alphanumeric"');
         }
         if (value.spokenInput !== undefined) {
-          if (!isPlainObject(value.spokenInput)) this.add(`${path}.spokenInput`, 'must be an object');
+          if (!isPlainObject(value.spokenInput))
+            this.add(`${path}.spokenInput`, 'must be an object');
           else {
-            this.keys(value.spokenInput, ['kannadaLetters', 'stripPrefixes'], `${path}.spokenInput`);
+            this.keys(
+              value.spokenInput,
+              ['kannadaLetters', 'stripPrefixes'],
+              `${path}.spokenInput`,
+            );
             this.bool(value.spokenInput.kannadaLetters, `${path}.spokenInput.kannadaLetters`);
             const prefixes = value.spokenInput.stripPrefixes;
-            if (prefixes !== undefined && (!Array.isArray(prefixes) || !prefixes.every((p) => typeof p === 'string' && p.trim() !== ''))) {
+            if (
+              prefixes !== undefined &&
+              (!Array.isArray(prefixes) ||
+                !prefixes.every((p) => typeof p === 'string' && p.trim() !== ''))
+            ) {
               this.add(`${path}.spokenInput.stripPrefixes`, 'must be a list of phrases');
             }
           }
@@ -314,21 +396,31 @@ class Checker {
         if (value.display !== undefined && value.display !== 'input' && value.display !== 'list') {
           this.add(`${path}.display`, 'must be "input" or "list"');
         }
-        if (value.display === 'list' && (value.min === undefined || value.max === undefined || (value.max as number) - (value.min as number) > 200)) {
+        if (
+          value.display === 'list' &&
+          (value.min === undefined ||
+            value.max === undefined ||
+            (value.max as number) - (value.min as number) > 200)
+        ) {
           this.add(`${path}.display`, '"list" needs min and max at most 200 apart');
         }
         if (value.spokenInput !== undefined) {
-          if (!isPlainObject(value.spokenInput)) this.add(`${path}.spokenInput`, 'must be an object');
+          if (!isPlainObject(value.spokenInput))
+            this.add(`${path}.spokenInput`, 'must be an object');
           else {
             this.keys(value.spokenInput, ['kannadaNumberWords'], `${path}.spokenInput`);
-            this.bool(value.spokenInput.kannadaNumberWords, `${path}.spokenInput.kannadaNumberWords`);
+            this.bool(
+              value.spokenInput.kannadaNumberWords,
+              `${path}.spokenInput.kannadaNumberWords`,
+            );
           }
         }
         break;
       case 'date':
         for (const key of ['minDate', 'maxDate']) {
           const bound = value[key];
-          if (bound !== undefined && (typeof bound !== 'string' || !isValidDate(bound))) this.add(`${path}.${key}`, 'must be a date as YYYY-MM-DD');
+          if (bound !== undefined && (typeof bound !== 'string' || !isValidDate(bound)))
+            this.add(`${path}.${key}`, 'must be a date as YYYY-MM-DD');
         }
         this.range(value.minDate, value.maxDate, path);
         break;
@@ -346,17 +438,20 @@ class Checker {
           if (!isPlainObject(value.catalog)) this.add(at, 'must be { name, filterBy? }');
           else {
             this.keys(value.catalog, ['name', 'filterBy'], at);
-            if (typeof value.catalog.name !== 'string' || !fieldPattern.test(value.catalog.name)) this.add(`${at}.name`, 'must be a catalog name like "districts"');
+            if (typeof value.catalog.name !== 'string' || !fieldPattern.test(value.catalog.name))
+              this.add(`${at}.name`, 'must be a catalog name like "districts"');
             const parent = value.catalog.filterBy;
             if (parent !== undefined) {
               const known = typeof parent === 'string' ? this.earlier.get(parent) : undefined;
-              if (known === undefined || known.type !== 'single_choice') this.add(`${at}.filterBy`, 'must be an earlier single_choice question');
+              if (known === undefined || known.type !== 'single_choice')
+                this.add(`${at}.filterBy`, 'must be an earlier single_choice question');
             }
           }
         }
         this.bool(value.searchable, `${path}.searchable`);
         this.field(value.codeKey, `${path}.codeKey`);
-        if (value.codeKey !== undefined && questionType !== 'single_choice') this.add(`${path}.codeKey`, 'is only supported for single_choice');
+        if (value.codeKey !== undefined && questionType !== 'single_choice')
+          this.add(`${path}.codeKey`, 'is only supported for single_choice');
         if (questionType === 'multi_choice') {
           const size = options?.size ?? Number.MAX_SAFE_INTEGER;
           this.wholeNumber(value.minSelected, `${path}.minSelected`, 0, size);
@@ -368,7 +463,8 @@ class Checker {
       case 'photo':
         this.field(value.mimeTypeKey, `${path}.mimeTypeKey`);
         this.bool(value.requireReview, `${path}.requireReview`);
-        if (value.voice !== false) this.add(`${path}.voice`, 'must be false: a photo cannot be given by voice');
+        if (value.voice !== false)
+          this.add(`${path}.voice`, 'must be false: a photo cannot be given by voice');
         break;
       case 'yes_no':
         break;
@@ -379,14 +475,19 @@ class Checker {
       if (!matchesAnswerType(questionType, value.defaultValue) || questionType === 'photo') {
         this.add(at, `must be a valid answer for a ${questionType} question`);
       } else if (options !== null) {
-        const chosen: unknown[] = Array.isArray(value.defaultValue) ? value.defaultValue : [value.defaultValue];
-        if (!chosen.every((item) => options.has(item as string))) this.add(at, "must use the question's option values");
+        const chosen: unknown[] = Array.isArray(value.defaultValue)
+          ? value.defaultValue
+          : [value.defaultValue];
+        if (!chosen.every((item) => options.has(item as string)))
+          this.add(at, "must use the question's option values");
       }
     }
 
     // Conditions see only earlier questions; then this one becomes available to later ones.
-    if (value.visibleWhen !== undefined) this.condition(value.visibleWhen, `${path}.visibleWhen`, validId ? id : '');
-    if (validId && !duplicate) this.earlier.set(id, { type: questionType, options, repeatable, catalog });
+    if (value.visibleWhen !== undefined)
+      this.condition(value.visibleWhen, `${path}.visibleWhen`, validId ? id : '');
+    if (validId && !duplicate)
+      this.earlier.set(id, { type: questionType, options, repeatable, catalog });
   }
 }
 
@@ -404,11 +505,21 @@ export function parseDefinition(
     try {
       data = JSON.parse(input) as unknown;
     } catch {
-      return err(new QuestionnaireError('invalid_definition', 'The questionnaire definition is not valid JSON.'));
+      return err(
+        new QuestionnaireError(
+          'invalid_definition',
+          'The questionnaire definition is not valid JSON.',
+        ),
+      );
     }
   }
   if (!isPlainObject(data)) {
-    return err(new QuestionnaireError('invalid_definition', 'The questionnaire definition must be an object.'));
+    return err(
+      new QuestionnaireError(
+        'invalid_definition',
+        'The questionnaire definition must be an object.',
+      ),
+    );
   }
   if (data.schemaVersion !== DEFINITION_SCHEMA_VERSION) {
     return err(
@@ -422,7 +533,18 @@ export function parseDefinition(
   const checker = new Checker(options);
   checker.keys(
     data,
-    ['schemaVersion', 'id', 'version', 'title', 'description', 'layout', 'yesNoLabels', 'repeat', 'sections', 'metadata'],
+    [
+      'schemaVersion',
+      'id',
+      'version',
+      'title',
+      'description',
+      'layout',
+      'yesNoLabels',
+      'repeat',
+      'sections',
+      'metadata',
+    ],
     'definition',
   );
   checker.id(data.id, 'id');
@@ -454,7 +576,8 @@ export function parseDefinition(
       if (!isPlainObject(section)) return checker.add(path, 'must be an object');
       checker.keys(section, ['id', 'title', 'description', 'repeatable', 'questions'], path);
       if (checker.id(section.id, `${path}.id`)) {
-        if (sectionIds.has(section.id)) checker.add(`${path}.id`, `duplicates section id "${section.id}"`);
+        if (sectionIds.has(section.id))
+          checker.add(`${path}.id`, `duplicates section id "${section.id}"`);
         sectionIds.add(section.id);
       }
       checker.text(section.title, `${path}.title`, true);
@@ -462,13 +585,18 @@ export function parseDefinition(
       checker.bool(section.repeatable, `${path}.repeatable`);
       const repeatable = section.repeatable === true;
       if (hasRepeatable && !repeatable) {
-        checker.add(`${path}.repeatable`, 'shared sections must come before all repeatable sections');
+        checker.add(
+          `${path}.repeatable`,
+          'shared sections must come before all repeatable sections',
+        );
       }
       hasRepeatable ||= repeatable;
       if (!Array.isArray(section.questions) || section.questions.length === 0) {
         return checker.add(`${path}.questions`, 'must be a non-empty list');
       }
-      section.questions.forEach((question: unknown, q) => checker.question(question, `${path}.questions[${q}]`, repeatable));
+      section.questions.forEach((question: unknown, q) =>
+        checker.question(question, `${path}.questions[${q}]`, repeatable),
+      );
     });
   }
 
@@ -476,7 +604,11 @@ export function parseDefinition(
     if (!isPlainObject(data.repeat)) {
       checker.add('repeat', 'is required when a section is repeatable, as { itemLabel }');
     } else {
-      checker.keys(data.repeat, ['itemLabel', 'titleQuestionId', 'countQuestionId', 'codeKey'], 'repeat');
+      checker.keys(
+        data.repeat,
+        ['itemLabel', 'titleQuestionId', 'countQuestionId', 'codeKey'],
+        'repeat',
+      );
       checker.text(data.repeat.itemLabel, 'repeat.itemLabel', true);
       if (!hasRepeatable) checker.add('repeat', 'needs at least one repeatable section');
       const lookup = (key: string) => {
@@ -499,7 +631,13 @@ export function parseDefinition(
   }
 
   if (checker.issues.length > 0) {
-    return err(errorWithIssues('invalid_definition', 'The questionnaire definition is invalid', checker.issues));
+    return err(
+      errorWithIssues(
+        'invalid_definition',
+        'The questionnaire definition is invalid',
+        checker.issues,
+      ),
+    );
   }
   return ok(JSON.parse(JSON.stringify(data)) as QuestionnaireDefinition);
 }

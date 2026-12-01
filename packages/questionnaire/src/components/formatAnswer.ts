@@ -16,7 +16,10 @@ export function formatAnswer(
   question: Question,
   value: AnswerValue | undefined,
   options: readonly ChoiceOption[] = 'options' in question ? (question.options ?? []) : [],
-  yesNoLabels: { readonly yes: BilingualLabel; readonly no: BilingualLabel } = DEFAULT_YES_NO_LABELS,
+  yesNoLabels: {
+    readonly yes: BilingualLabel;
+    readonly no: BilingualLabel;
+  } = DEFAULT_YES_NO_LABELS,
 ): string {
   if (isEmptyAnswer(value)) return NOT_ANSWERED;
   const label = (item: string) => {

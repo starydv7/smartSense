@@ -42,7 +42,8 @@ export function QuestionnaireReview({
   const firstIncomplete = findFirstIncomplete(validation);
   const attention = validation.errors.length;
   // When a count question drives the records, they are added from that answer, not by hand.
-  const hasRepeat = definition.repeat !== undefined && definition.repeat.countQuestionId === undefined;
+  const hasRepeat =
+    definition.repeat !== undefined && definition.repeat.countQuestionId === undefined;
   const itemLabel = definition.repeat?.itemLabel ?? '';
 
   const renderPage = (pageProgress: PageProgress) => {

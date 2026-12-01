@@ -104,6 +104,15 @@ module.exports = defineConfig([
     ),
   },
 
+  {
+    files: ['packages/questionnaire/src/**/*.{ts,tsx}'],
+    ignores: ['packages/questionnaire/src/**/__tests__/**'],
+    rules: restrict(
+      ['@smartsense/platform', 'expo', 'expo-*', 'node:*'],
+      '@smartsense/questionnaire may depend only on core, types, ui and database.',
+    ),
+  },
+
   // The app logger and CLI scripts are the only places allowed to write to the console.
   {
     files: ['apps/mobile/services/logger.ts', 'scripts/**'],

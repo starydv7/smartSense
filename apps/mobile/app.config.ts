@@ -29,7 +29,19 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundColor: '#0F766E',
     },
   },
-  plugins: ['expo-router', 'expo-sqlite'],
+  plugins: [
+    'expo-router',
+    'expo-sqlite',
+    '@react-native-community/datetimepicker',
+    [
+      'expo-image-picker',
+      {
+        cameraPermission: 'SmartSense uses the camera to photograph prescriptions.',
+        photosPermission: 'SmartSense lets you choose a prescription photo from your gallery.',
+        microphonePermission: false,
+      },
+    ],
+  ],
   experiments: {
     // Generates route types into .expo/types so `router.push` and `<Link>` hrefs are checked.
     typedRoutes: true,

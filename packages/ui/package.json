@@ -23,11 +23,13 @@
     "@smartsense/types": "workspace:*"
   },
   "peerDependencies": {
+    "@react-native-community/datetimepicker": ">=9.0.0",
     "react": "*",
     "react-native": "*",
     "react-native-safe-area-context": ">=5.4.0"
   },
   "devDependencies": {
+    "@react-native-community/datetimepicker": "9.2.1",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",

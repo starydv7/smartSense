@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Node types are needed only because persistence tests use the database package's
+    // Node SQLite test driver.
+    "types": ["jest", "node"]
+  },
+  "include": ["src", "testing"]
+}

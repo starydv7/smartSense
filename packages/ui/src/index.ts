@@ -12,6 +12,7 @@ export { Text, type TextColor, type TextProps } from './components/Text';
 
 // Forms
 export { Checkbox, type CheckboxProps } from './forms/Checkbox';
+export { DateField, type DateFieldProps, fromIsoDate, toIsoDate } from './forms/DateField';
 export {
   type FieldChromeProps,
   FieldLabel,

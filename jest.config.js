@@ -11,6 +11,7 @@ module.exports = {
   projects: [
     '<rootDir>/packages/core',
     '<rootDir>/packages/database',
+    '<rootDir>/packages/questionnaire',
     '<rootDir>/packages/platform',
     '<rootDir>/packages/ui',
     '<rootDir>/apps/mobile',

@@ -21,6 +21,12 @@ const allowed = {
   '@smartsense/ui': ['@smartsense/core', '@smartsense/types'],
   '@smartsense/platform': ['@smartsense/core', '@smartsense/types'],
   '@smartsense/database': ['@smartsense/core', '@smartsense/types'],
+  '@smartsense/questionnaire': [
+    '@smartsense/core',
+    '@smartsense/types',
+    '@smartsense/ui',
+    '@smartsense/database',
+  ],
   mobile: [
     '@smartsense/core',
     '@smartsense/types',

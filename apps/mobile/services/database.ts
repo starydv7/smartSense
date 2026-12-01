@@ -1,5 +1,6 @@
 import { createDatabase } from '@smartsense/database';
 import { openExpoDatabase } from '@smartsense/database/expo';
+import { questionnaireMigration } from '@smartsense/questionnaire';
 
 import { logger } from './logger';
 
@@ -8,12 +9,12 @@ import { logger } from './logger';
  * until `initializeApp` calls `database.open()`. The file lives in the app's private
  * storage and is not encrypted at rest.
  *
- * Application tables are added by appending versioned migrations to this list.
- * There are none yet, so only the engine's migration history table exists.
+ * Schema changes are added by appending versioned migrations to this list. Never edit
+ * or reorder a migration that has shipped.
  */
 export const database = createDatabase({
   name: 'smartsense.db',
   openConnection: openExpoDatabase,
-  migrations: [],
+  migrations: [questionnaireMigration(1)],
   logger,
 });

@@ -20,10 +20,16 @@ export const chwQuestionnaire = defineQuestionnaire(
   {
     schemaVersion: 1,
     id: 'chw-amr-survey',
-    version: 1,
+    // v2: Q26 is submitted as `self_medicine_name` instead of not at all.
+    version: 2,
     title: 'CHW household survey',
     yesNoLabels: { yes: { label: 'Yes', labelKn: 'ಹೌದು' }, no: { label: 'No', labelKn: 'ಇಲ್ಲ' } },
-    repeat: { itemLabel: 'Household member', titleQuestionId: 'Q12', countQuestionId: 'Q11', codeKey: 'individual_code' },
+    repeat: {
+      itemLabel: 'Household member',
+      titleQuestionId: 'Q12',
+      countQuestionId: 'Q11',
+      codeKey: 'individual_code',
+    },
     sections: [
       {
         id: 'household',
@@ -39,7 +45,16 @@ export const chwQuestionnaire = defineQuestionnaire(
             spokenInput: { kannadaLetters: true },
             dbKey: 'household_code',
           },
-          { id: 'Q2', type: 'text', label: 'Family ID', required: true, charset: 'digits', minLength: 1, maxLength: 20, dbKey: 'family_code' },
+          {
+            id: 'Q2',
+            type: 'text',
+            label: 'Family ID',
+            required: true,
+            charset: 'digits',
+            minLength: 1,
+            maxLength: 20,
+            dbKey: 'family_code',
+          },
           {
             id: 'Q3',
             type: 'text',
@@ -48,7 +63,14 @@ export const chwQuestionnaire = defineQuestionnaire(
             spokenInput: { stripPrefixes: ['my name is'] },
             dbKey: 'head_of_family',
           },
-          { id: 'Q4', type: 'date', label: 'Date of Visit', required: true, voice: false, dbKey: 'date_of_visit' },
+          {
+            id: 'Q4',
+            type: 'date',
+            label: 'Date of Visit',
+            required: true,
+            voice: false,
+            dbKey: 'date_of_visit',
+          },
           {
             id: 'Q5',
             type: 'single_choice',
@@ -79,7 +101,13 @@ export const chwQuestionnaire = defineQuestionnaire(
             dbKey: 'taluk',
             codeKey: 'taluk_lgd_code',
           },
-          { id: 'Q8', type: 'text', label: 'Village/Town Name', required: true, dbKey: 'village_town' },
+          {
+            id: 'Q8',
+            type: 'text',
+            label: 'Village/Town Name',
+            required: true,
+            dbKey: 'village_town',
+          },
           {
             id: 'Q9',
             type: 'single_choice',
@@ -116,7 +144,13 @@ export const chwQuestionnaire = defineQuestionnaire(
         title: 'Individual / Prescription',
         repeatable: true,
         questions: [
-          { id: 'Q12', type: 'text', label: 'Full Name', required: true, dbKey: 'individual_full_name' },
+          {
+            id: 'Q12',
+            type: 'text',
+            label: 'Full Name',
+            required: true,
+            dbKey: 'individual_full_name',
+          },
           {
             id: 'Q13',
             type: 'number',
@@ -132,7 +166,11 @@ export const chwQuestionnaire = defineQuestionnaire(
             type: 'single_choice',
             label: 'Gender',
             required: true,
-            options: [option('Male', 'ಪುರುಷ'), option('Female', 'ಮಹಿಳೆ'), option('Transgender', 'ಟ್ರಾನ್ಸ್\u200cಜೆಂಡರ್')],
+            options: [
+              option('Male', 'ಪುರುಷ'),
+              option('Female', 'ಮಹಿಳೆ'),
+              option('Transgender', 'ಟ್ರಾನ್ಸ್\u200cಜೆಂಡರ್'),
+            ],
             dbKey: 'gender',
           },
           {
@@ -299,13 +337,16 @@ export const chwQuestionnaire = defineQuestionnaire(
             dbKey: 'medicine_name_without_prescription',
           },
           {
-            // No DB key: the supplied specification gives none, and the existing API's
-            // survey_rows contract has no column for it. See the Milestone 4 report.
+            // Q26 has its own field, independent of Q23 (`medicine_name`). The old app sent
+            // Q23's value instead (known defect). `self_medicine_name` is the column the
+            // existing backend uses in `individual_survey`; `survey_rows` has no column for
+            // it yet, so that endpoint drops it (see docs/API_CONTRACT.md).
             id: 'Q26',
             type: 'text',
             label: 'Name of medicine taken without prescription',
             required: true,
             visibleWhen: { question: 'Q25', op: 'equals', value: true },
+            dbKey: 'self_medicine_name',
           },
         ],
       },
@@ -314,7 +355,13 @@ export const chwQuestionnaire = defineQuestionnaire(
         title: 'Course completion',
         repeatable: true,
         questions: [
-          { id: 'Q27', type: 'yes_no', label: 'Did you complete the full course?', required: true, dbKey: 'completed_course' },
+          {
+            id: 'Q27',
+            type: 'yes_no',
+            label: 'Did you complete the full course?',
+            required: true,
+            dbKey: 'completed_course',
+          },
           {
             id: 'Q28',
             type: 'single_choice',
@@ -326,7 +373,10 @@ export const chwQuestionnaire = defineQuestionnaire(
               option('Side Effects', 'ದುಷ್ಪರಿಣಾಮಗಳು'),
               option("Couldn't afford more", 'ಹೆಚ್ಚು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ'),
               option("Didn't understand instructions", 'ಸೂಚನೆಗಳನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಲಿಲ್ಲ'),
-              option('Could not get from doctor or pharmacy', 'ವೈದ್ಯರು ಅಥವಾ ಔಷಧಾಲಯದಿಂದ ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ'),
+              option(
+                'Could not get from doctor or pharmacy',
+                'ವೈದ್ಯರು ಅಥವಾ ಔಷಧಾಲಯದಿಂದ ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ',
+              ),
               option('Could not commute to the pharmacy', 'ಔಷಧಾಲಯಕ್ಕೆ ಪ್ರಯಾಣಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ'),
               option('Other', 'ಇತರೆ'),
             ],
@@ -343,18 +393,26 @@ export const chwQuestionnaire = defineQuestionnaire(
           {
             id: 'Q29',
             type: 'yes_no',
-            label: 'Have you ever restarted an antibiotic course without consulting anyone because your symptoms returned?',
+            label:
+              'Have you ever restarted an antibiotic course without consulting anyone because your symptoms returned?',
             required: true,
             dbKey: 'restarted_course',
           },
           {
             id: 'Q30',
             type: 'yes_no',
-            label: 'Did a doctor or pharmacist explain the importance of completing the full antibiotic course?',
+            label:
+              'Did a doctor or pharmacist explain the importance of completing the full antibiotic course?',
             required: true,
             dbKey: 'explained_importance',
           },
-          { id: 'Q31', type: 'yes_no', label: 'Were you told about the dangers of antibiotic misuse?', required: true, dbKey: 'told_dangers' },
+          {
+            id: 'Q31',
+            type: 'yes_no',
+            label: 'Were you told about the dangers of antibiotic misuse?',
+            required: true,
+            dbKey: 'told_dangers',
+          },
           {
             id: 'Q32',
             type: 'yes_no',
@@ -368,7 +426,10 @@ export const chwQuestionnaire = defineQuestionnaire(
             label: 'If you experience side effects from an antibiotic, what do you usually do?',
             required: true,
             options: [
-              option('Stop immediately and consult a health worker', 'ತಕ್ಷಣ ನಿಲ್ಲಿಸಿ ಆರೋಗ್ಯ ಕಾರ್ಯಕರ್ತರ ಸಂಪರ್ಕ'),
+              option(
+                'Stop immediately and consult a health worker',
+                'ತಕ್ಷಣ ನಿಲ್ಲಿಸಿ ಆರೋಗ್ಯ ಕಾರ್ಯಕರ್ತರ ಸಂಪರ್ಕ',
+              ),
               option('Reduce dosage and continue', 'ಪ್ರಮಾಣ ಕಡಿಮೆ ಮಾಡಿ ಮುಂದುವರಿಸುತ್ತೇನೆ'),
               option('Ignore and continue', 'ನಿರ್ಲಕ್ಷ್ಯ ಮಾಡಿ ಮುಂದುವರಿಸುತ್ತೇನೆ'),
               option('Switch to another antibiotic on my own', 'ಬೇರೆ ಆಂಟಿಬಯೋಟಿಕ್ ಸ್ವತಃ ಆರಂಭಿಸುತ್ತೇನೆ'),
@@ -433,7 +494,8 @@ export const chwQuestionnaire = defineQuestionnaire(
           {
             id: 'Q38',
             type: 'single_choice',
-            label: 'Do you ever take antibiotics without consulting a healthcare professional? If yes, how often?',
+            label:
+              'Do you ever take antibiotics without consulting a healthcare professional? If yes, how often?',
             required: true,
             options: [
               option('Always', 'ಯಾವಾಗಲೂ'),
@@ -491,7 +553,8 @@ export const chwQuestionnaire = defineQuestionnaire(
           {
             id: 'Q41',
             type: 'multi_choice',
-            label: 'Where do you usually go to learn about correct antibiotic use? (select up to 2)',
+            label:
+              'Where do you usually go to learn about correct antibiotic use? (select up to 2)',
             required: true,
             minSelected: 1,
             maxSelected: 2,
@@ -537,7 +600,8 @@ export const chwQuestionnaire = defineQuestionnaire(
           {
             id: 'Q44',
             type: 'yes_no',
-            label: 'Have you ever been turned away or unable to get antibiotics at a health facility?',
+            label:
+              'Have you ever been turned away or unable to get antibiotics at a health facility?',
             required: true,
             dbKey: 'ever_turned_away',
           },

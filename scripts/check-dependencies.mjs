@@ -33,6 +33,7 @@ const allowed = {
     '@smartsense/ui',
     '@smartsense/platform',
     '@smartsense/database',
+    '@smartsense/questionnaire',
   ],
 };
 

@@ -77,6 +77,12 @@ export default function HomeScreen() {
           </Text>
         )}
         <Button
+          title="Start CHW survey"
+          onPress={() => router.push('/survey')}
+          fullWidth
+          size="large"
+        />
+        <Button
           title="Settings"
           variant="secondary"
           onPress={() => router.push('/settings')}

@@ -1,6 +1,10 @@
 import { createDatabase } from '@smartsense/database';
 import { openExpoDatabase } from '@smartsense/database/expo';
-import { questionnaireMigration } from '@smartsense/questionnaire';
+import {
+  conversationSessionMigration,
+  questionnaireMigration,
+  syncOutboxMigration,
+} from '@smartsense/questionnaire';
 
 import { logger } from './logger';
 
@@ -15,6 +19,6 @@ import { logger } from './logger';
 export const database = createDatabase({
   name: 'smartsense.db',
   openConnection: openExpoDatabase,
-  migrations: [questionnaireMigration(1)],
+  migrations: [questionnaireMigration(1), conversationSessionMigration(2), syncOutboxMigration(3)],
   logger,
 });

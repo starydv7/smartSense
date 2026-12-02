@@ -1,10 +1,13 @@
-import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import DateTimePicker, {
+  DateTimePickerAndroid,
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Platform, Pressable } from 'react-native';
 
-import { Text } from '../components/Text';
 import { type FieldChromeProps, fieldHint, FormField } from './FormField';
 import { useInputFrameStyle } from './inputFrame';
+import { Text } from '../components/Text';
 
 export interface DateFieldProps extends FieldChromeProps {
   /** `YYYY-MM-DD`, or `null` when empty. */
@@ -25,8 +28,11 @@ export function toIsoDate(date: Date): string {
 
 /** Parses `YYYY-MM-DD` as a local date, or returns `undefined`. */
 export function fromIsoDate(value: string | null | undefined): Date | undefined {
-  const match = value === null || value === undefined ? null : /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match === null ? undefined : new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const match =
+    value === null || value === undefined ? null : /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match === null
+    ? undefined
+    : new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
 /** Date input that opens the platform date picker and stores `YYYY-MM-DD`. */
@@ -41,12 +47,20 @@ export function DateField({
 }: DateFieldProps) {
   const [iosOpen, setIosOpen] = useState(false);
   const disabled = chrome.disabled ?? false;
-  const frameStyle = useInputFrameStyle({ focused: iosOpen, invalid: chrome.error !== undefined, disabled });
+  const frameStyle = useInputFrameStyle({
+    focused: iosOpen,
+    invalid: chrome.error !== undefined,
+    disabled,
+  });
   const hint = fieldHint(chrome);
   const current = fromIsoDate(value) ?? new Date();
   const limits = {
-    ...(fromIsoDate(minimumDate) === undefined ? {} : { minimumDate: fromIsoDate(minimumDate) as Date }),
-    ...(fromIsoDate(maximumDate) === undefined ? {} : { maximumDate: fromIsoDate(maximumDate) as Date }),
+    ...(fromIsoDate(minimumDate) === undefined
+      ? {}
+      : { minimumDate: fromIsoDate(minimumDate) as Date }),
+    ...(fromIsoDate(maximumDate) === undefined
+      ? {}
+      : { maximumDate: fromIsoDate(maximumDate) as Date }),
   };
 
   const handle = (event: DateTimePickerEvent, date?: Date) => {
@@ -77,7 +91,15 @@ export function DateField({
       >
         <Text color={value === null ? 'textSecondary' : 'textPrimary'}>{value ?? placeholder}</Text>
       </Pressable>
-      {iosOpen ? <DateTimePicker value={current} mode="date" display="inline" onChange={handle} {...limits} /> : null}
+      {iosOpen ? (
+        <DateTimePicker
+          value={current}
+          mode="date"
+          display="inline"
+          onChange={handle}
+          {...limits}
+        />
+      ) : null}
     </FormField>
   );
 }

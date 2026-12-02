@@ -34,6 +34,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-sqlite',
     '@react-native-community/datetimepicker',
     [
+      'expo-speech-recognition',
+      {
+        microphonePermission: 'SmartSense listens to your spoken survey answers.',
+        speechRecognitionPermission: 'SmartSense turns your spoken survey answers into text.',
+      },
+    ],
+    [
       'expo-image-picker',
       {
         cameraPermission: 'SmartSense uses the camera to photograph prescriptions.',
@@ -45,5 +52,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   experiments: {
     // Generates route types into .expo/types so `router.push` and `<Link>` hrefs are checked.
     typedRoutes: true,
+  },
+  // EAS Build project (account "starydv7"). EAS cannot write this into a dynamic config itself.
+  owner: 'starydv7',
+  extra: {
+    ...config.extra,
+    eas: { projectId: '9ce22790-4c9c-4245-8cb6-2f3a3ec0d931' },
   },
 });

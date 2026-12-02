@@ -29,6 +29,7 @@ function RootStack() {
       <Stack screenOptions={getStackScreenOptions(theme)}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="survey" options={{ title: 'CHW survey' }} />
         <Stack.Screen name="ui-catalog" options={{ title: 'UI components' }} />
         <Stack.Screen name="+not-found" options={{ title: 'Not found' }} />
       </Stack>

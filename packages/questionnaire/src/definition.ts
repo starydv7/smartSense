@@ -11,7 +11,15 @@ export const DEFINITION_SCHEMA_VERSION = 1;
  * - `multi_choice`: option values (string[])
  * - `photo`: {@link PhotoAnswer}
  */
-export const QUESTION_TYPES = ['text', 'number', 'date', 'yes_no', 'single_choice', 'multi_choice', 'photo'] as const;
+export const QUESTION_TYPES = [
+  'text',
+  'number',
+  'date',
+  'yes_no',
+  'single_choice',
+  'multi_choice',
+  'photo',
+] as const;
 
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
@@ -57,12 +65,7 @@ export interface ResponseAnswers {
 }
 
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue };
+  string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue };
 
 export type Metadata = Readonly<Record<string, string | number | boolean>>;
 
@@ -220,7 +223,8 @@ interface ChoiceBase {
 /** Rendered as a radio list for up to five options and a dropdown above that. */
 export interface SingleChoiceQuestion extends QuestionBase<'single_choice', string>, ChoiceBase {}
 
-export interface MultiChoiceQuestion extends QuestionBase<'multi_choice', readonly string[]>, ChoiceBase {
+export interface MultiChoiceQuestion
+  extends QuestionBase<'multi_choice', readonly string[]>, ChoiceBase {
   readonly minSelected?: number;
   readonly maxSelected?: number;
 }
@@ -299,7 +303,9 @@ export interface QuestionLocation {
 const indexes = new WeakMap<QuestionnaireDefinition, ReadonlyMap<string, QuestionLocation>>();
 
 /** Question lookup by id, computed once per definition object. */
-export function indexQuestions(definition: QuestionnaireDefinition): ReadonlyMap<string, QuestionLocation> {
+export function indexQuestions(
+  definition: QuestionnaireDefinition,
+): ReadonlyMap<string, QuestionLocation> {
   let index = indexes.get(definition);
   if (index === undefined) {
     const map = new Map<string, QuestionLocation>();

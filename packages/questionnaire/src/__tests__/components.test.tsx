@@ -23,6 +23,18 @@ const wrap = (ui: ReactElement) => (
 const question = (id: string) =>
   testDefinition.sections.flatMap((s) => s.questions).find((q) => q.id === id) as Question;
 
+/** Opens the (mocked) native date picker for a field and picks `date`. */
+async function pickDate(label: string, date: Date) {
+  const { DateTimePickerAndroid } = jest.requireMock<{
+    DateTimePickerAndroid: { open: jest.Mock };
+  }>('@react-native-community/datetimepicker');
+  await fireEvent.press(screen.getByRole('button', { name: label }));
+  const { onChange } = DateTimePickerAndroid.open.mock.calls.at(-1)?.[0] as {
+    onChange: (event: { type: string }, value: Date) => void;
+  };
+  await act(() => onChange({ type: 'set' }, date));
+}
+
 /** Renders one question with live state and records every value it reports. */
 async function renderField(
   q: Question,
@@ -65,11 +77,9 @@ describe('QuestionField renders each question type from configuration', () => {
     expect(changes).toEqual([12]);
   });
 
-  it('date: uses a YYYY-MM-DD text input', async () => {
+  it('date: opens the date picker and stores YYYY-MM-DD', async () => {
     const changes = await renderField(question('s-date'));
-    const input = screen.getByLabelText('Visit date');
-    expect(input.props).toMatchObject({ placeholder: 'YYYY-MM-DD', maxLength: 10 });
-    await fireEvent.changeText(input, '2024-05-01');
+    await pickDate('Visit date', new Date(2024, 4, 1));
     expect(changes).toEqual(['2024-05-01']);
   });
 
@@ -152,7 +162,7 @@ describe('QuestionnaireForm', () => {
     expect(screen.getByText('Fix 4 answers to continue.')).toBeOnTheScreen();
 
     await fireEvent.changeText(screen.getByLabelText('Site name'), 'North');
-    await fireEvent.changeText(screen.getByLabelText('Visit date'), '2024-05-01');
+    await pickDate('Visit date', new Date(2024, 4, 1));
     await fireEvent.changeText(screen.getByLabelText('Member count'), '2');
     await fireEvent.press(screen.getByRole('radio', { name: 'No' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));

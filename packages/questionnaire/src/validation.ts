@@ -57,8 +57,14 @@ export interface ValidationResult {
 }
 
 /** Error for one question (in one instance, for repeatable questions), if any. */
-export function findError(result: ValidationResult, questionId: string, instanceId?: string): AnswerError | undefined {
-  return result.errors.find((error) => error.questionId === questionId && error.instanceId === (instanceId ?? null));
+export function findError(
+  result: ValidationResult,
+  questionId: string,
+  instanceId?: string,
+): AnswerError | undefined {
+  return result.errors.find(
+    (error) => error.questionId === questionId && error.instanceId === (instanceId ?? null),
+  );
 }
 
 const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -70,7 +76,9 @@ export function isValidDate(value: string): boolean {
   if (match === null) return false;
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 }
 
 const prop = (question: Question, key: string) =>
@@ -79,7 +87,8 @@ const prop = (question: Question, key: string) =>
 const defaults: Readonly<Record<ValidationCode, (q: Question) => string>> = {
   required: () => 'This question is required.',
   type: () => 'This answer has an unexpected format.',
-  pattern: (q) => (prop(q, 'charset') === 'digits' ? 'Use digits only.' : 'Use letters and digits only.'),
+  pattern: (q) =>
+    prop(q, 'charset') === 'digits' ? 'Use digits only.' : 'Use letters and digits only.',
   min_length: (q) => `Enter at least ${prop(q, 'minLength')} characters.`,
   max_length: (q) => `Enter no more than ${prop(q, 'maxLength')} characters.`,
   min: (q) => `Enter a value of at least ${prop(q, 'min')}.`,
@@ -113,7 +122,8 @@ function firstViolation(
   switch (question.type) {
     case 'text': {
       const text = (value as string).trim();
-      if (question.charset !== undefined && !charsets[question.charset].test(text)) return 'pattern';
+      if (question.charset !== undefined && !charsets[question.charset].test(text))
+        return 'pattern';
       if (question.minLength !== undefined && text.length < question.minLength) return 'min_length';
       if (question.maxLength !== undefined && text.length > question.maxLength) return 'max_length';
       return null;
@@ -134,16 +144,23 @@ function firstViolation(
     case 'single_choice':
     case 'multi_choice': {
       const options = resolveOptions(question, answersInScope, catalogs);
-      const known = (item: string) => options.some((option) => option.value === item);
+      // No list available (master data not loaded yet): the answer is free text, as said.
+      const freeText = options.length === 0;
+      const known = (item: string) =>
+        freeText ? item.trim() !== '' : options.some((option) => option.value === item);
       if (question.type === 'single_choice') return known(value as string) ? null : 'option';
       const selected = value as readonly string[];
       if (new Set(selected).size !== selected.length || !selected.every(known)) return 'option';
-      if (question.minSelected !== undefined && selected.length < question.minSelected) return 'min_selected';
-      if (question.maxSelected !== undefined && selected.length > question.maxSelected) return 'max_selected';
+      if (question.minSelected !== undefined && selected.length < question.minSelected)
+        return 'min_selected';
+      if (question.maxSelected !== undefined && selected.length > question.maxSelected)
+        return 'max_selected';
       return null;
     }
     case 'photo':
-      return question.requireReview === true && !(value as PhotoAnswer).reviewed ? 'unreviewed' : null;
+      return question.requireReview === true && !(value as PhotoAnswer).reviewed
+        ? 'unreviewed'
+        : null;
     case 'yes_no':
       return null;
   }
@@ -168,7 +185,8 @@ export function validateAnswer(
     message,
   });
 
-  if (value === undefined || isEmptyAnswer(value)) return question.required === true ? error('required') : null;
+  if (value === undefined || isEmptyAnswer(value))
+    return question.required === true ? error('required') : null;
   const violation = firstViolation(question, value, answersInScope, catalogs);
   if (violation !== null) return error(violation);
 
@@ -183,12 +201,17 @@ export function validateAnswer(
     } catch {
       message = defaults.custom(question);
     }
-    if (message !== null) return error('custom', rule.message ?? question.messages?.custom ?? message);
+    if (message !== null)
+      return error('custom', rule.message ?? question.messages?.custom ?? message);
   }
   return null;
 }
 
-function applicableAnswers(answers: Answers, applicable: ReadonlySet<string>, into: Record<string, AnswerValue> = {}) {
+function applicableAnswers(
+  answers: Answers,
+  applicable: ReadonlySet<string>,
+  into: Record<string, AnswerValue> = {},
+) {
   for (const [id, value] of Object.entries(answers)) if (applicable.has(id)) into[id] = value;
   return into;
 }
@@ -205,7 +228,13 @@ function validateSections(
   for (const section of sections) {
     for (const question of section.questions) {
       if (!applicable.has(question.id)) continue;
-      const error = validateAnswer(question, { sectionId: section.id, instanceId }, answers[question.id], inScope, options);
+      const error = validateAnswer(
+        question,
+        { sectionId: section.id, instanceId },
+        answers[question.id],
+        inScope,
+        options,
+      );
       if (error !== null) errors.push(error);
     }
   }
@@ -229,7 +258,9 @@ function countError(
   const expected = expectedInstanceCount(definition, response, visibility.shared.has(id));
   const actual = response.instances.length;
   if (expected === null || expected === actual) return null;
-  const section = definition.sections.find((candidate) => candidate.questions.some((q) => q.id === id));
+  const section = definition.sections.find((candidate) =>
+    candidate.questions.some((q) => q.id === id),
+  );
   const label = definition.repeat?.itemLabel.toLowerCase() ?? 'record';
   return {
     questionId: id,
@@ -266,7 +297,15 @@ export function validateQuestionnaire(
   const sharedInScope = applicableAnswers(response.shared, visibility.shared);
   const shared = definition.sections.filter((section) => section.repeatable !== true);
   const repeated = definition.sections.filter((section) => section.repeatable === true);
-  validateSections(pick(shared, null), response.shared, visibility.shared, sharedInScope, null, options, errors);
+  validateSections(
+    pick(shared, null),
+    response.shared,
+    visibility.shared,
+    sharedInScope,
+    null,
+    options,
+    errors,
+  );
 
   const count = countError(definition, response, visibility, errors);
   if (count !== null && (only === undefined || only.sectionId === count.sectionId)) {
@@ -277,12 +316,26 @@ export function validateQuestionnaire(
   for (const instance of response.instances) {
     const applicable = visibility.instances.get(instance.id) ?? new Set<string>();
     const inScope = applicableAnswers(instance.answers, applicable, { ...sharedInScope });
-    validateSections(pick(repeated, instance.id), instance.answers, applicable, inScope, instance.id, options, errors);
+    validateSections(
+      pick(repeated, instance.id),
+      instance.answers,
+      applicable,
+      inScope,
+      instance.id,
+      options,
+      errors,
+    );
   }
   return { valid: errors.length === 0, errors };
 }
 
 /** True when `question` is a choice question whose options cannot be shown (catalog missing). */
-export function hasNoOptions(question: Question, answersInScope: Answers, catalogs?: OptionCatalogs): boolean {
-  return isChoiceQuestion(question) && resolveOptions(question, answersInScope, catalogs).length === 0;
+export function hasNoOptions(
+  question: Question,
+  answersInScope: Answers,
+  catalogs?: OptionCatalogs,
+): boolean {
+  return (
+    isChoiceQuestion(question) && resolveOptions(question, answersInScope, catalogs).length === 0
+  );
 }

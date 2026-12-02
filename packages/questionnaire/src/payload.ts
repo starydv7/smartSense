@@ -29,7 +29,10 @@ export interface SubmissionPayload {
   /** Fields from shared questions. */
   readonly shared: Readonly<Record<string, JsonValue>>;
   /** Fields for each repeat instance, in order. */
-  readonly instances: readonly { readonly instanceId: string; readonly fields: Readonly<Record<string, JsonValue>> }[];
+  readonly instances: readonly {
+    readonly instanceId: string;
+    readonly fields: Readonly<Record<string, JsonValue>>;
+  }[];
   /** Answered questions that are not submitted. Reported so nothing is lost silently. */
   readonly unmapped: readonly UnmappedAnswer[];
 }
@@ -62,7 +65,8 @@ export async function buildPayload(
     for (const question of sections.flatMap((section) => section.questions)) {
       const value = answers[question.id];
       if (!applies(question.id)) {
-        if (question.dbKey !== undefined && question.inapplicableValue !== undefined) fields[question.dbKey] = question.inapplicableValue;
+        if (question.dbKey !== undefined && question.inapplicableValue !== undefined)
+          fields[question.dbKey] = question.inapplicableValue;
         continue;
       }
       if (question.dbKey === undefined) {
@@ -76,16 +80,33 @@ export async function buildPayload(
 
   const shared = definition.sections.filter((section) => section.repeatable !== true);
   const repeated = definition.sections.filter((section) => section.repeatable === true);
-  const sharedScope = Object.fromEntries(Object.entries(response.shared).filter(([id]) => visibility.shared.has(id)));
-  const sharedFields = await fieldsFor(shared, response.shared, (id) => visibility.shared.has(id), sharedScope, null);
+  const sharedScope = Object.fromEntries(
+    Object.entries(response.shared).filter(([id]) => visibility.shared.has(id)),
+  );
+  const sharedFields = await fieldsFor(
+    shared,
+    response.shared,
+    (id) => visibility.shared.has(id),
+    sharedScope,
+    null,
+  );
 
   const instances = [];
   for (const instance of response.instances) {
     const applicable = visibility.instances.get(instance.id) ?? new Set<string>();
-    const scope = { ...sharedScope, ...Object.fromEntries(Object.entries(instance.answers).filter(([id]) => applicable.has(id))) };
+    const scope = {
+      ...sharedScope,
+      ...Object.fromEntries(Object.entries(instance.answers).filter(([id]) => applicable.has(id))),
+    };
     instances.push({
       instanceId: instance.id,
-      fields: await fieldsFor(repeated, instance.answers, (id) => applicable.has(id), scope, instance.id),
+      fields: await fieldsFor(
+        repeated,
+        instance.answers,
+        (id) => applicable.has(id),
+        scope,
+        instance.id,
+      ),
     });
   }
   return { shared: sharedFields, instances, unmapped };
@@ -102,14 +123,19 @@ async function writeField(
   const key = question.dbKey as string;
   if (value === undefined || isEmptyAnswer(value)) {
     fields[key] = question.type === 'multi_choice' ? [] : null;
-    if (question.type === 'single_choice' && question.codeKey !== undefined) fields[question.codeKey] = null;
-    if (question.type === 'photo' && question.mimeTypeKey !== undefined) fields[question.mimeTypeKey] = null;
+    if (question.type === 'single_choice' && question.codeKey !== undefined)
+      fields[question.codeKey] = null;
+    if (question.type === 'photo' && question.mimeTypeKey !== undefined)
+      fields[question.mimeTypeKey] = null;
     return;
   }
   if (question.type === 'photo') {
     const photo = value as PhotoAnswer;
     if (readPhoto === undefined) {
-      throw new QuestionnaireError('invalid_answers', `Question ${question.id} has a photo, but no photo reader was provided.`);
+      throw new QuestionnaireError(
+        'invalid_answers',
+        `Question ${question.id} has a photo, but no photo reader was provided.`,
+      );
     }
     fields[key] = await readPhoto(photo.uri);
     if (question.mimeTypeKey !== undefined) fields[question.mimeTypeKey] = photo.mimeType;
@@ -117,7 +143,9 @@ async function writeField(
   }
   fields[key] = Array.isArray(value) ? [...(value as string[])] : (value as JsonValue);
   if (question.type === 'single_choice' && question.codeKey !== undefined) {
-    const option = resolveOptions(question, scope, catalogs).find((candidate) => candidate.value === value);
+    const option = resolveOptions(question, scope, catalogs).find(
+      (candidate) => candidate.value === value,
+    );
     fields[question.codeKey] = option?.code ?? null;
   }
 }

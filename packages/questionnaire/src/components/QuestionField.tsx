@@ -29,7 +29,9 @@ import { formatAnswer } from './formatAnswer';
 /** Device features the photo question needs, supplied by the app (camera, gallery, OCR). */
 export interface PhotoServices {
   /** Takes or picks a photo and returns a durable local file, or `null` when cancelled. */
-  capture(source: 'camera' | 'library'): Promise<{ readonly uri: string; readonly mimeType: string } | null>;
+  capture(
+    source: 'camera' | 'library',
+  ): Promise<{ readonly uri: string; readonly mimeType: string } | null>;
   /** On-device text recognition. When absent, the user enters the items manually. */
   readonly recognizeText?: (uri: string) => Promise<string>;
 }
@@ -44,7 +46,11 @@ export function QuestionnaireServicesProvider({
   photo,
   children,
 }: QuestionnaireServices & { readonly children: ReactNode }) {
-  return <ServicesContext.Provider value={photo === undefined ? {} : { photo }}>{children}</ServicesContext.Provider>;
+  return (
+    <ServicesContext.Provider value={photo === undefined ? {} : { photo }}>
+      {children}
+    </ServicesContext.Provider>
+  );
 }
 
 export interface QuestionFieldProps {
@@ -52,7 +58,7 @@ export interface QuestionFieldProps {
   readonly value: AnswerValue | undefined;
   /** `null` clears the answer. */
   readonly onChange: (value: AnswerValue | null) => void;
-  /** Options that currently apply (inline or from a catalog), for choice questions. */
+  /** Options that currently apply, for choice questions. Defaults to the question's inline options; pass catalog options here. */
   readonly options?: readonly ChoiceOption[];
   readonly yesNoLabels?: { readonly yes: BilingualLabel; readonly no: BilingualLabel };
   /** Validation message to show. */
@@ -62,12 +68,19 @@ export interface QuestionFieldProps {
   readonly readOnly?: boolean;
   /** Focuses text inputs when mounted, e.g. after jumping to this question. */
   readonly autoFocus?: boolean;
+  /**
+   * Shows every approved option as an open list (with search for long lists) instead of
+   * a dropdown or a capped search. Used when a spoken answer could not be matched.
+   */
+  readonly expanded?: boolean;
 }
 
 /** Above this many options, single choices render as a dropdown instead of a radio list. */
 const maxRadioOptions = 5;
 /** Search results shown at once in searchable lists. */
 const maxSearchResults = 30;
+/** Expanded lists longer than this get a search box. */
+const searchFrom = 8;
 
 interface UnknownQuestion {
   readonly id: string;
@@ -82,7 +95,13 @@ export function UnsupportedQuestion({ question }: { readonly question: UnknownQu
     <View
       accessible
       accessibilityRole="alert"
-      style={{ padding: spacing.md, gap: spacing.xs, borderRadius: radius.md, borderWidth: sizes.borderWidth, borderColor: colors.danger }}
+      style={{
+        padding: spacing.md,
+        gap: spacing.xs,
+        borderRadius: radius.md,
+        borderWidth: sizes.borderWidth,
+        borderColor: colors.danger,
+      }}
     >
       <Text variant="label">{question.label ?? question.id}</Text>
       <Text variant="caption" color="danger">
@@ -92,22 +111,19 @@ export function UnsupportedQuestion({ question }: { readonly question: UnknownQu
   );
 }
 
-/** Explains that a master list has not been loaded, instead of showing an empty control. */
-function MissingOptions({ question }: { readonly question: Question }) {
-  return (
-    <FormField label={question.label} required={question.required === true}>
-      <Text color="danger" accessibilityRole="alert">
-        The option list for this question is not available. It cannot be answered until the list is loaded.
-      </Text>
-    </FormField>
-  );
-}
-
-function ReadOnlyAnswer({ question, value, options }: Pick<QuestionFieldProps, 'question' | 'value' | 'options'>) {
+function ReadOnlyAnswer({
+  question,
+  value,
+  options,
+}: Pick<QuestionFieldProps, 'question' | 'value' | 'options'>) {
   const { spacing } = useTheme();
   const answer = formatAnswer(question, value, options);
   return (
-    <View style={{ gap: spacing.xxs }} accessible accessibilityLabel={`${question.label}: ${answer}`}>
+    <View
+      style={{ gap: spacing.xxs }}
+      accessible
+      accessibilityLabel={`${question.label}: ${answer}`}
+    >
       <Text variant="label">{question.label}</Text>
       <Text color="textSecondary">{answer}</Text>
     </View>
@@ -121,12 +137,15 @@ function SearchableChoice({
   multiple,
   disabled,
   onToggle,
+  showAll = false,
 }: {
   readonly options: readonly ChoiceOption[];
   readonly selected: readonly string[];
   readonly multiple: boolean;
   readonly disabled: boolean;
   readonly onToggle: (value: string) => void;
+  /** Lists every match instead of the first {@link maxSearchResults}. */
+  readonly showAll?: boolean;
 }) {
   const { spacing } = useTheme();
   const [query, setQuery] = useState('');
@@ -137,10 +156,16 @@ function SearchableChoice({
       option.label.toLowerCase().includes(needle) ||
       (option.labelKn?.includes(query.trim()) ?? false),
   );
-  const shown = matches.slice(0, maxSearchResults);
+  const shown = showAll ? matches : matches.slice(0, maxSearchResults);
   return (
     <View style={{ gap: spacing.xs }}>
-      <TextField label="Search" value={query} onChangeText={setQuery} disabled={disabled} autoCorrect={false} />
+      <TextField
+        label="Search"
+        value={query}
+        onChangeText={setQuery}
+        disabled={disabled}
+        autoCorrect={false}
+      />
       {shown.map((option) => (
         <Checkbox
           key={option.value}
@@ -197,7 +222,8 @@ function PhotoField({
   const [problem, setProblem] = useState<string | null>(null);
 
   const update = (changes: Partial<PhotoAnswer>) => {
-    if (value !== undefined) onChange({ ...value, ...changes, reviewed: changes.reviewed ?? false });
+    if (value !== undefined)
+      onChange({ ...value, ...changes, reviewed: changes.reviewed ?? false });
   };
 
   const capture = async (source: 'camera' | 'library') => {
@@ -207,10 +233,22 @@ function PhotoField({
     try {
       const file = await services.capture(source);
       if (file !== null) {
-        onChange({ kind: 'photo', uri: file.uri, mimeType: file.mimeType, recognizedText: null, extractedItems: [], reviewed: false });
+        onChange({
+          kind: 'photo',
+          uri: file.uri,
+          mimeType: file.mimeType,
+          recognizedText: null,
+          extractedItems: [],
+          reviewed: false,
+        });
       }
-    } catch {
-      setProblem('The photo could not be saved. Please try again.');
+    } catch (error) {
+      // Photo services throw user-facing messages (permission, file type, size).
+      setProblem(
+        error instanceof Error && error.message !== ''
+          ? error.message
+          : 'The photo could not be saved. Please try again.',
+      );
     } finally {
       setBusy(null);
     }
@@ -252,7 +290,12 @@ function PhotoField({
             loading={busy === 'capture'}
             onPress={() => void capture('camera')}
           />
-          <Button title="Choose from gallery" variant="secondary" disabled={disabled || busy !== null} onPress={() => void capture('library')} />
+          <Button
+            title="Choose from gallery"
+            variant="secondary"
+            disabled={disabled || busy !== null}
+            onPress={() => void capture('library')}
+          />
         </View>
       )}
       {problem === null ? null : (
@@ -270,35 +313,68 @@ function PhotoField({
           />
           {services?.recognizeText === undefined ? (
             <Text variant="caption" color="textSecondary">
-              Automatic text reading is not set up on this device. Enter the names from the photo below.
+              Automatic text reading is not set up on this device. Enter the names from the photo
+              below.
             </Text>
           ) : (
-            <Button title="Read text from photo" variant="secondary" loading={busy === 'ocr'} disabled={disabled} onPress={() => void recognize()} />
+            <Button
+              title="Read text from photo"
+              variant="secondary"
+              loading={busy === 'ocr'}
+              disabled={disabled}
+              onPress={() => void recognize()}
+            />
           )}
           <Text variant="label">Names read from the photo (check and correct)</Text>
           {items.map((item, index) => (
-            <View key={index} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}>
+            <View
+              key={index}
+              style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}
+            >
               <View style={{ flex: 1 }}>
                 <TextField
                   label={`Name ${index + 1}`}
                   value={item}
                   disabled={disabled}
-                  onChangeText={(text) => setItems(items.map((existing, i) => (i === index ? text : existing)))}
+                  onChangeText={(text) =>
+                    setItems(items.map((existing, i) => (i === index ? text : existing)))
+                  }
                 />
               </View>
-              <Button title="Remove" variant="ghost" disabled={disabled} onPress={() => setItems(items.filter((_, i) => i !== index))} />
+              <Button
+                title="Remove"
+                variant="ghost"
+                disabled={disabled}
+                onPress={() => setItems(items.filter((_, i) => i !== index))}
+              />
             </View>
           ))}
-          <Button title="Add a name" variant="ghost" disabled={disabled} onPress={() => setItems([...items, ''])} />
+          <Button
+            title="Add a name"
+            variant="ghost"
+            disabled={disabled}
+            onPress={() => setItems([...items, ''])}
+          />
           {question.requireReview === true ? (
             <Checkbox
               label="I have checked these names against the photo"
               checked={value.reviewed}
               disabled={disabled}
-              onChange={(checked) => onChange({ ...value, extractedItems: items.map((i) => i.trim()).filter(Boolean), reviewed: checked })}
+              onChange={(checked) =>
+                onChange({
+                  ...value,
+                  extractedItems: items.map((i) => i.trim()).filter(Boolean),
+                  reviewed: checked,
+                })
+              }
             />
           ) : null}
-          <Button title="Remove photo" variant="ghost" disabled={disabled} onPress={() => onChange(null)} />
+          <Button
+            title="Remove photo"
+            variant="ghost"
+            disabled={disabled}
+            onPress={() => onChange(null)}
+          />
         </View>
       )}
     </FormField>
@@ -310,12 +386,13 @@ export function QuestionField({
   question,
   value,
   onChange,
-  options = [],
+  options = 'options' in question ? (question.options ?? []) : [],
   yesNoLabels = DEFAULT_YES_NO_LABELS,
   error,
   disabled = false,
   readOnly = false,
   autoFocus = false,
+  expanded = false,
 }: QuestionFieldProps) {
   if (readOnly) return <ReadOnlyAnswer question={question} value={value} options={options} />;
 
@@ -326,8 +403,13 @@ export function QuestionField({
     ...(question.helpText === undefined ? {} : { helperText: question.helpText }),
     ...(error === undefined ? {} : { error }),
   };
-  const placeholder = question.placeholder === undefined ? {} : { placeholder: question.placeholder };
-  const labelled = options.map((option) => ({ value: option.value, label: displayLabel(option), disabled }));
+  const placeholder =
+    question.placeholder === undefined ? {} : { placeholder: question.placeholder };
+  const labelled = options.map((option) => ({
+    value: option.value,
+    label: displayLabel(option),
+    disabled,
+  }));
 
   switch (question.type) {
     case 'text':
@@ -340,13 +422,27 @@ export function QuestionField({
           autoFocus={autoFocus}
           returnKeyType="next"
           {...(question.charset === 'digits' ? { keyboardType: 'number-pad' as const } : {})}
-          {...(question.charset === undefined ? {} : { autoCapitalize: 'characters' as const, autoCorrect: false })}
+          {...(question.charset === undefined
+            ? {}
+            : { autoCapitalize: 'characters' as const, autoCorrect: false })}
           {...(question.maxLength === undefined ? {} : { maxLength: question.maxLength })}
         />
       );
     case 'number':
       if (question.display === 'list' && question.min !== undefined && question.max !== undefined) {
-        const range = Array.from({ length: question.max - question.min + 1 }, (_, i) => String((question.min as number) + i));
+        const range = Array.from({ length: question.max - question.min + 1 }, (_, i) =>
+          String((question.min as number) + i),
+        );
+        if (expanded) {
+          return (
+            <RadioGroup
+              {...chrome}
+              options={range.map((n) => ({ value: n, label: n, disabled }))}
+              value={typeof value === 'number' ? String(value) : null}
+              onChange={(choice) => onChange(Number(choice))}
+            />
+          );
+        }
         return (
           <Select
             {...chrome}
@@ -390,39 +486,87 @@ export function QuestionField({
         />
       );
     case 'single_choice': {
-      if (options.length === 0) return <MissingOptions question={question} />;
+      if (options.length === 0) {
+        // No list loaded yet: the answer is written as given.
+        return (
+          <TextField
+            {...chrome}
+            helperText="No list is loaded yet. Write the answer as given."
+            value={typeof value === 'string' ? value : ''}
+            onChangeText={(text) => onChange(text.trim() === '' ? null : text)}
+          />
+        );
+      }
       const current = typeof value === 'string' ? value : null;
-      if (question.searchable === true) {
+      if (question.searchable === true || (expanded && options.length > searchFrom)) {
         return (
           <FormField {...chrome}>
-            {current === null ? null : <Text>{`Selected: ${displayLabel(options.find((o) => o.value === current) ?? { label: current })}`}</Text>}
+            {current === null ? null : (
+              <Text>{`Selected: ${displayLabel(options.find((o) => o.value === current) ?? { label: current })}`}</Text>
+            )}
             <SearchableChoice
               options={options}
               selected={current === null ? [] : [current]}
               multiple={false}
               disabled={disabled}
+              showAll={expanded}
               onToggle={(choice) => onChange(choice === current ? null : choice)}
             />
           </FormField>
         );
       }
-      return options.length > maxRadioOptions ? (
-        <Select {...chrome} {...placeholder} options={labelled} value={current} onChange={onChange} />
+      return options.length > maxRadioOptions && !expanded ? (
+        <Select
+          {...chrome}
+          {...placeholder}
+          options={labelled}
+          value={current}
+          onChange={onChange}
+        />
       ) : (
         <RadioGroup {...chrome} options={labelled} value={current} onChange={onChange} />
       );
     }
     case 'multi_choice': {
-      if (options.length === 0) return <MissingOptions question={question} />;
+      if (options.length === 0) {
+        // No list loaded yet: comma-separated names, written as given.
+        return (
+          <TextField
+            {...chrome}
+            helperText="No list is loaded yet. Write the names separated by commas."
+            value={Array.isArray(value) ? value.join(', ') : ''}
+            onChangeText={(text) => {
+              const items = text
+                .split(',')
+                .map((item) => item.trim())
+                .filter((item) => item !== '');
+              onChange(items.length === 0 ? null : [...new Set(items)]);
+            }}
+          />
+        );
+      }
       const selected = Array.isArray(value) ? value : [];
       const toggle = (choice: string) =>
-        onChange(selected.includes(choice) ? selected.filter((item) => item !== choice) : [...selected, choice]);
+        onChange(
+          selected.includes(choice)
+            ? selected.filter((item) => item !== choice)
+            : [...selected, choice],
+        );
       return (
         <FormField {...chrome}>
-          {question.searchable === true ? (
+          {question.searchable === true || (expanded && options.length > searchFrom) ? (
             <>
-              {selected.length === 0 ? null : <Text>{`Selected: ${formatAnswer(question, selected, options)}`}</Text>}
-              <SearchableChoice options={options} selected={selected} multiple disabled={disabled} onToggle={toggle} />
+              {selected.length === 0 ? null : (
+                <Text>{`Selected: ${formatAnswer(question, selected, options)}`}</Text>
+              )}
+              <SearchableChoice
+                options={options}
+                selected={selected}
+                multiple
+                disabled={disabled}
+                showAll={expanded}
+                onToggle={toggle}
+              />
             </>
           ) : (
             options.map((option) => (
@@ -442,7 +586,9 @@ export function QuestionField({
       return (
         <PhotoField
           question={question}
-          value={typeof value === 'object' && !Array.isArray(value) ? (value as PhotoAnswer) : undefined}
+          value={
+            typeof value === 'object' && !Array.isArray(value) ? (value as PhotoAnswer) : undefined
+          }
           onChange={onChange}
           disabled={disabled}
           {...(error === undefined ? {} : { error })}

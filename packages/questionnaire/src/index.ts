@@ -92,23 +92,98 @@ export {
   type SectionStatus,
 } from './progress';
 export {
+  type AnswerUnderstanding,
+  applyInterpretation,
   type AskedQuestion,
   changeAnswer,
+  closeSelector,
   confirm,
+  type ConversationCommand,
   type ConversationContext,
   type ConversationEvent,
   type ConversationState,
   type ConversationStep,
   currentQuestion,
   type Cursor,
+  describeAnswer,
+  type FallbackState,
   goBack,
   goTo,
-  hear,
+  type Interpretation,
+  interpretAnswer,
   listSteps,
+  openSelector,
+  parseCommand,
   type PendingAnswer,
   propose,
+  recordCaptureFailure,
+  removePerson,
+  respond,
+  restoreConversation,
+  ruleBasedUnderstanding,
+  runCommand,
+  saveConversation,
+  type SavedConversation,
+  skip,
   startConversation,
+  surplusInstances,
+  type UnderstandingRequest,
+  understandingRequest,
 } from './conversation';
+export {
+  canTransition,
+  checkPath,
+  PHASE_TRANSITIONS,
+  restingPhase,
+  sessionStartPhases,
+  stepPhases,
+  type StepInput,
+  type SubmissionOutcome,
+  submissionPhases,
+  SURVEY_PHASES,
+  type SurveyPhase,
+  transition,
+} from './phase';
+export {
+  type AnswerFailure,
+  type Attempts,
+  type CaptureFailure,
+  captureFailureMessage,
+  decideRecovery,
+  DEFAULT_RETRY_POLICY,
+  type FailureKind,
+  hasSelector,
+  manualFallback,
+  NO_ATTEMPTS,
+  type RecoveryAction,
+  type RecoveryDecision,
+  type RetryPolicy,
+} from './recovery';
+export { eventReply, questionPrompt, shouldAsk } from './prompts';
+export {
+  captureFailureOf,
+  SpeechRecognitionError,
+  type SpeechRecognizer,
+  type SpeechSynthesizer,
+  type SurveyLanguage,
+} from './speech';
+export {
+  buildSubmission,
+  createOutbox,
+  type Outbox,
+  type OutboxItem,
+  type OutboxOptions,
+  type OutboxStatus,
+  type ProcessOptions,
+  type ProcessSummary,
+  type Submission,
+  type SubmissionAttachment,
+  type SubmissionOptions,
+  type SyncFailure,
+  type SyncResult,
+  type SyncTransport,
+  syncOutboxMigration,
+} from './sync';
 export {
   KANNADA_LETTER_NAMES,
   matchOptions,
@@ -121,7 +196,13 @@ export {
   toCode,
   toEnglishDigits,
 } from './language';
-export { buildPayload, type PayloadOptions, type SubmissionPayload, toRecords, type UnmappedAnswer } from './payload';
+export {
+  buildPayload,
+  type PayloadOptions,
+  type SubmissionPayload,
+  toRecords,
+  type UnmappedAnswer,
+} from './payload';
 export {
   errorWithIssues,
   type Issue,
@@ -132,6 +213,7 @@ export {
 
 // Persistence
 export {
+  conversationSessionMigration,
   createDraftAutosave,
   createResponseStore,
   type DraftAutosaveOptions,
@@ -161,8 +243,15 @@ export {
   UnsupportedQuestion,
 } from './components/QuestionField';
 export { QuestionnaireForm, type QuestionnaireFormProps } from './components/QuestionnaireForm';
-export { QuestionnaireReview, type QuestionnaireReviewProps } from './components/QuestionnaireReview';
-export { ConversationPanel, type ConversationPanelProps } from './components/ConversationPanel';
+export {
+  QuestionnaireReview,
+  type QuestionnaireReviewProps,
+} from './components/QuestionnaireReview';
+export {
+  ConversationalSurvey,
+  type ConversationalSurveyProps,
+} from './components/ConversationalSurvey';
+export { SurveyReview, type SurveyReviewProps } from './components/SurveyReview';
 export {
   type QuestionnaireController,
   type QuestionnaireMode,

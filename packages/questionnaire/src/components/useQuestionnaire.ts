@@ -8,7 +8,13 @@ import {
   setAnswer as applyAnswer,
   syncInstances,
 } from '../answers';
-import { computeVisibility, countInactiveAnswers, isApplicable, partitionAnswers, type Visibility } from '../conditions';
+import {
+  computeVisibility,
+  countInactiveAnswers,
+  isApplicable,
+  partitionAnswers,
+  type Visibility,
+} from '../conditions';
 import {
   type Answers,
   type AnswerValue,
@@ -117,7 +123,10 @@ export function useQuestionnaire({
   const [focus, setFocus] = useState<QuestionnaireController['focus']>(null);
 
   const options = useMemo<ValidationOptions>(
-    () => ({ ...(validators === undefined ? {} : { validators }), ...(catalogs === undefined ? {} : { catalogs }) }),
+    () => ({
+      ...(validators === undefined ? {} : { validators }),
+      ...(catalogs === undefined ? {} : { catalogs }),
+    }),
     [validators, catalogs],
   );
   const visibility = useMemo(() => computeVisibility(definition, answers), [definition, answers]);
@@ -129,10 +138,17 @@ export function useQuestionnaire({
     () => getProgress(definition, answers, options, visibility, validation),
     [definition, answers, options, visibility, validation],
   );
-  const { applicable, inactive } = useMemo(() => partitionAnswers(definition, answers, visibility), [definition, answers, visibility]);
-  const pages = useMemo(() => listPages(definition, answers, visibility), [definition, answers, visibility]);
+  const { applicable, inactive } = useMemo(
+    () => partitionAnswers(definition, answers, visibility),
+    [definition, answers, visibility],
+  );
+  const pages = useMemo(
+    () => listPages(definition, answers, visibility),
+    [definition, answers, visibility],
+  );
 
-  const found = position === null ? -1 : pages.findIndex(({ page }) => pageKey(page) === pageKey(position));
+  const found =
+    position === null ? -1 : pages.findIndex(({ page }) => pageKey(page) === pageKey(position));
   const currentIndex = singlePage ? 0 : Math.max(0, found);
   const visiblePages = singlePage ? pages : pages.slice(currentIndex, currentIndex + 1);
   const currentPosition = pages[currentIndex]?.page ?? null;
@@ -153,7 +169,8 @@ export function useQuestionnaire({
 
   const scopeFor = (instanceId: string | null): Answers => {
     const scope: Record<string, AnswerValue> = {};
-    for (const [id, value] of Object.entries(answers.shared)) if (visibility.shared.has(id)) scope[id] = value;
+    for (const [id, value] of Object.entries(answers.shared))
+      if (visibility.shared.has(id)) scope[id] = value;
     if (instanceId !== null) {
       for (const [id, value] of Object.entries(getAnswersOf(answers, instanceId))) {
         if (isApplicable(visibility, id, instanceId)) scope[id] = value;
@@ -198,18 +215,31 @@ export function useQuestionnaire({
     },
 
     setAnswer(questionId, value, instanceId) {
-      const changed = applyAnswer(definition, answers, instanceId == null ? { questionId } : { questionId, instanceId }, value);
+      const changed = applyAnswer(
+        definition,
+        answers,
+        instanceId == null ? { questionId } : { questionId, instanceId },
+        value,
+      );
       const countId = definition.repeat?.countQuestionId;
-      const nextAnswers = countId === undefined
-        ? changed
-        : syncInstances(definition, changed, computeVisibility(definition, changed).shared.has(countId), generateInstanceId);
+      const nextAnswers =
+        countId === undefined
+          ? changed
+          : syncInstances(
+              definition,
+              changed,
+              computeVisibility(definition, changed).shared.has(countId),
+              generateInstanceId,
+            );
       setAnswers(nextAnswers);
       notify(nextAnswers, currentPosition);
     },
 
     addInstance() {
       const { response: nextAnswers, instanceId } =
-        generateInstanceId === undefined ? appendInstance(definition, answers) : appendInstance(definition, answers, generateInstanceId());
+        generateInstanceId === undefined
+          ? appendInstance(definition, answers)
+          : appendInstance(definition, answers, generateInstanceId());
       setAnswers(nextAnswers);
       setMode('questions');
       setFocus(null);
@@ -256,7 +286,8 @@ export function useQuestionnaire({
     goToQuestion(questionId, instanceId) {
       const target = pages.find(
         ({ page, section }) =>
-          page.instanceId === (instanceId ?? null) && section.questions.some((question) => question.id === questionId),
+          page.instanceId === (instanceId ?? null) &&
+          section.questions.some((question) => question.id === questionId),
       );
       if (target === undefined) return;
       setMode('questions');

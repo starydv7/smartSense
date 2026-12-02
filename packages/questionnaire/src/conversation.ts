@@ -1,4 +1,10 @@
-import { isEmptyAnswer, setAnswer, syncInstances } from './answers';
+import {
+  expectedInstanceCount,
+  isEmptyAnswer,
+  removeInstance,
+  setAnswer,
+  syncInstances,
+} from './answers';
 import { computeVisibility, isApplicable, type Visibility } from './conditions';
 import {
   type Answers,
@@ -24,6 +30,18 @@ import {
   stripPrefixes,
   toCode,
 } from './language';
+import {
+  type Attempts,
+  type CaptureFailure,
+  captureFailureMessage,
+  decideRecovery,
+  DEFAULT_RETRY_POLICY,
+  type FailureKind,
+  hasSelector,
+  NO_ATTEMPTS,
+  type RecoveryAction,
+  type RetryPolicy,
+} from './recovery';
 import { validateAnswer, validateQuestionnaire, type ValidatorRegistry } from './validation';
 
 /** One question to ask: shared (`instanceId: null`) or for one repeat instance. */
@@ -38,6 +56,24 @@ export interface ConversationContext {
   readonly catalogs?: OptionCatalogs;
   /** Ids for repeat instances added when the count question changes. */
   readonly generateInstanceId?: () => string;
+  /** Retry limits; unset limits use {@link DEFAULT_RETRY_POLICY}. */
+  readonly retryPolicy?: Partial<RetryPolicy>;
+}
+
+/**
+ * The manual fallback for the current question: its full approved option list
+ * (`selector`) or the keyboard / on-screen control (`manual`). Voice stays available.
+ */
+export interface FallbackState {
+  readonly mode: 'selector' | 'manual';
+  /** Why it opened: a failure, or `requested` when the user opened it. */
+  readonly reason: FailureKind | 'requested';
+  /** What was heard or typed, kept so it can be corrected instead of said again. */
+  readonly transcript: string | null;
+  /** Spoken parts that matched no option. */
+  readonly unmatched: readonly string[];
+  /** Option values the answer could mean, when ambiguous. */
+  readonly candidates: readonly string[];
 }
 
 /** An interpreted, validated answer waiting for the user to confirm it. */
@@ -60,20 +96,44 @@ export interface ConversationState {
   readonly skipped: readonly string[];
   /** True after "stop"; nothing is lost, and any input resumes. */
   readonly paused: boolean;
+  /** Open manual fallback for the current question, or `null`. */
+  readonly fallback: FallbackState | null;
+  /** Failure counters for the current question. */
+  readonly attempts: Attempts;
 }
 
 export type ConversationEvent =
   /** The answer was understood and validated; it is waiting for confirmation. */
   | { readonly kind: 'interpreted'; readonly display: string }
-  /** Some or all words matched no option; they must be said again. Nothing was dropped. */
+  /**
+   * Some or all words matched no option. Matched options are kept; the full list opens
+   * (`action: 'open_selector'`) so the rest can be picked or said again. Nothing was dropped.
+   */
   | {
       readonly kind: 'unmatched';
       readonly unmatched: readonly string[];
       readonly matched: readonly string[];
+      readonly action: RecoveryAction;
     }
-  /** The answer could mean several options. */
-  | { readonly kind: 'ambiguous'; readonly candidates: readonly string[] }
-  | { readonly kind: 'invalid'; readonly message: string }
+  /** The answer could mean several options; the full list opens. */
+  | {
+      readonly kind: 'ambiguous';
+      readonly candidates: readonly string[];
+      readonly action: RecoveryAction;
+    }
+  | { readonly kind: 'invalid'; readonly message: string; readonly action?: RecoveryAction }
+  /** Speech capture failed; `action` says how to continue. */
+  | {
+      readonly kind: 'capture_failed';
+      readonly failure: CaptureFailure;
+      readonly action: RecoveryAction;
+      readonly message: string;
+    }
+  | { readonly kind: 'selector_opened' }
+  /** The list was closed without choosing; the question stays unanswered. */
+  | { readonly kind: 'selector_closed' }
+  /** A household member record was removed on the user's explicit request. */
+  | { readonly kind: 'person_removed'; readonly instanceId: string }
   /** This question is answered with an on-screen control (date picker, photo), not speech. */
   | { readonly kind: 'not_spoken' }
   | { readonly kind: 'confirmed'; readonly next: Cursor | null }
@@ -203,6 +263,44 @@ export function interpretAnswer(request: UnderstandingRequest): Interpretation {
           }
         : understood(value);
     }
+    case 'single_choice':
+    case 'multi_choice':
+      if (options.length === 0) {
+        // No list loaded yet: keep exactly what was said, for the user to check.
+        const value = freeTextChoice(question.type, utterance, request.partial);
+        return value === null
+          ? unclear('I did not catch that. Please say the answer again.')
+          : understood(value);
+      }
+      return interpretChoice(request, base, understood);
+  }
+}
+
+/** Free-text answer for a choice question without a list: one text, or several split at "and"/commas. */
+function freeTextChoice(
+  type: 'single_choice' | 'multi_choice',
+  utterance: string,
+  partial: readonly string[],
+): AnswerValue | null {
+  const text = utterance.trim().replace(/\s+/g, ' ');
+  if (text === '') return null;
+  if (type === 'single_choice') return text;
+  const parts = text
+    .split(/\s*(?:,|;|\band\b|\balso\b|ಮತ್ತು)\s*/i)
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+  const combined = [...new Set([...partial, ...parts])];
+  return combined.length === 0 ? null : combined;
+}
+
+/** Matches a spoken answer against the approved options of a choice question. */
+function interpretChoice(
+  request: UnderstandingRequest,
+  base: Pick<Interpretation, 'questionId' | 'raw' | 'matched' | 'unmatched' | 'candidates'>,
+  understood: (value: AnswerValue, matched?: readonly string[]) => Interpretation,
+): Interpretation {
+  const { question, options, utterance } = request;
+  switch (question.type) {
     case 'single_choice': {
       const { matched, unmatched } = matchOptions(options, utterance);
       if (matched.length === 1 && matched[0] !== undefined) return understood(matched[0], matched);
@@ -239,6 +337,8 @@ export function interpretAnswer(request: UnderstandingRequest): Interpretation {
       }
       return understood(combined, combined);
     }
+    default:
+      return { ...base, status: 'unclear', confidence: 'none', needsClarification: true };
   }
 }
 
@@ -329,15 +429,24 @@ function openSteps(
     response,
     validationOptions(context),
   );
+  // A record-count mismatch is resolved in the review (remove a record or change the
+  // count), not by asking the count question again and again.
   const hasError = (step: Cursor) =>
     validation.errors.some(
-      (error) => error.questionId === step.questionId && error.instanceId === step.instanceId,
+      (error) =>
+        error.code !== 'instance_count' &&
+        error.questionId === step.questionId &&
+        error.instanceId === step.instanceId,
     );
+  // While there are more person records than the household answers allow, their
+  // questions are not asked: the user first decides which record to remove.
+  const surplus = surplusInstances(context, response).length > 0;
   return listSteps(context.definition, response).filter(
     (step) =>
-      hasError(step) ||
-      (isEmptyAnswer(ownAnswers(response, step.instanceId)[step.questionId]) &&
-        !skipped.includes(stepKey(step))),
+      (!surplus || step.instanceId === null) &&
+      (hasError(step) ||
+        (isEmptyAnswer(ownAnswers(response, step.instanceId)[step.questionId]) &&
+          !skipped.includes(stepKey(step)))),
   );
 }
 
@@ -373,7 +482,46 @@ export function startConversation(
     history: [],
     skipped: [],
     paused: false,
+    fallback: null,
+    attempts: NO_ATTEMPTS,
   };
+}
+
+/**
+ * The question as seen by the recovery policy. A choice question whose list is not
+ * loaded has nothing to pick from, so it recovers like a text question.
+ */
+function decisionQuestion(asked: AskedQuestion): Question {
+  const choice = asked.question.type === 'single_choice' || asked.question.type === 'multi_choice';
+  return choice && asked.options.length === 0
+    ? ({ id: asked.question.id, type: 'text', label: asked.question.label } as Question)
+    : asked.question;
+}
+
+function policyOf(context: ConversationContext): RetryPolicy {
+  return { ...DEFAULT_RETRY_POLICY, ...context.retryPolicy };
+}
+
+/** Applies a recovery decision: updates the counters and opens the manual fallback when needed. */
+function recover(
+  context: ConversationContext,
+  state: ConversationState,
+  question: Question,
+  failure: FailureKind,
+  details: Partial<Pick<FallbackState, 'transcript' | 'unmatched' | 'candidates'>> = {},
+): { readonly state: ConversationState; readonly action: RecoveryAction } {
+  const { attempts, action } = decideRecovery(question, failure, state.attempts, policyOf(context));
+  const opens = action === 'open_selector' || action === 'manual_input';
+  const fallback: FallbackState | null = opens
+    ? {
+        mode: action === 'open_selector' ? 'selector' : 'manual',
+        reason: failure,
+        transcript: details.transcript ?? state.fallback?.transcript ?? null,
+        unmatched: details.unmatched ?? [],
+        candidates: details.candidates ?? [],
+      }
+    : state.fallback;
+  return { state: { ...state, attempts, fallback }, action };
 }
 
 export interface AskedQuestion {
@@ -424,12 +572,18 @@ export function describeAnswer(
   return String(value);
 }
 
-/** Validates a candidate answer with the questionnaire rules before offering it for confirmation. */
+/**
+ * Validates a candidate answer with the questionnaire rules before offering it for
+ * confirmation. `source` is where it came from: a spoken/typed answer (`transcript`),
+ * or an on-screen pick, which keeps an open option list open so a rejected pick can be
+ * corrected in the same list.
+ */
 function offer(
   context: ConversationContext,
   state: ConversationState,
   asked: AskedQuestion,
   value: AnswerValue,
+  source: { readonly transcript: string } | 'pick' | 'recheck',
 ): ConversationStep {
   const scope = scopeAnswers(context.definition, state.response, asked.instanceId);
   const error = validateAnswer(
@@ -439,14 +593,30 @@ function offer(
     { ...scope, [asked.question.id]: value },
     validationOptions(context),
   );
-  if (error !== null)
+  if (error !== null) {
+    if (source === 'recheck') return { state, event: { kind: 'invalid', message: error.message } };
+    const recovered = recover(
+      context,
+      { ...state, pending: null },
+      decisionQuestion(asked),
+      'invalid_answer',
+      {
+        ...(typeof source === 'object' ? { transcript: source.transcript } : {}),
+      },
+    );
     return {
-      state: { ...state, pending: null },
-      event: { kind: 'invalid', message: error.message },
+      state: recovered.state,
+      event: { kind: 'invalid', message: error.message, action: recovered.action },
     };
+  }
   const display = describeAnswer(context, asked, value);
   return {
-    state: { ...state, pending: { value, display }, partial: null },
+    state: {
+      ...state,
+      pending: { value, display },
+      partial: null,
+      fallback: source === 'pick' || source === 'recheck' ? state.fallback : null,
+    },
     event: { kind: 'interpreted', display },
   };
 }
@@ -485,39 +655,131 @@ export function applyInterpretation(
     const found = asked.options.find((option) => option.value === value);
     return found === undefined ? value : displayLabel(found);
   };
+  const transcript = interpretation.raw;
+  const notUnderstood = (message: string): ConversationStep => {
+    const recovered = recover(context, state, decisionQuestion(asked), 'not_understood', {
+      transcript,
+    });
+    return {
+      state: recovered.state,
+      event: { kind: 'invalid', message, action: recovered.action },
+    };
+  };
   switch (interpretation.status) {
     case 'understood':
       return interpretation.value === undefined || interpretation.needsClarification
-        ? { state, event: { kind: 'invalid', message: 'Please say the answer again.' } }
-        : offer(context, state, asked, interpretation.value);
+        ? notUnderstood('Please say the answer again.')
+        : offer(context, state, asked, interpretation.value, { transcript });
     case 'not_spoken':
       return { state, event: { kind: 'not_spoken' } };
-    case 'ambiguous':
+    case 'ambiguous': {
+      // Only approved options can be candidates; anything else an AI suggests is dropped.
+      const candidates = interpretation.candidates.filter((value) =>
+        asked.options.some((option) => option.value === value),
+      );
+      const recovered = recover(
+        context,
+        { ...state, pending: null },
+        decisionQuestion(asked),
+        'ambiguous',
+        {
+          transcript,
+          candidates,
+        },
+      );
       return {
-        state,
-        event: { kind: 'ambiguous', candidates: interpretation.candidates.map(labelOf) },
-      };
-    case 'unclear':
-      return {
-        state,
+        state: recovered.state,
         event: {
-          kind: 'invalid',
-          message: interpretation.message ?? 'Please say the answer again.',
+          kind: 'ambiguous',
+          candidates: candidates.map(labelOf),
+          action: recovered.action,
         },
       };
-    case 'unmatched':
+    }
+    case 'unclear':
+      return notUnderstood(interpretation.message ?? 'Please say the answer again.');
+    case 'unmatched': {
+      const matched = interpretation.matched.filter((value) =>
+        asked.options.some((option) => option.value === value),
+      );
+      const kept =
+        asked.question.type === 'multi_choice'
+          ? { ...state, pending: null, partial: matched }
+          : { ...state, pending: null };
+      const recovered = recover(context, kept, decisionQuestion(asked), 'no_match', {
+        transcript,
+        unmatched: interpretation.unmatched,
+      });
       return {
-        state:
-          asked.question.type === 'multi_choice'
-            ? { ...state, pending: null, partial: interpretation.matched }
-            : state,
+        state: recovered.state,
         event: {
           kind: 'unmatched',
           unmatched: interpretation.unmatched,
-          matched: interpretation.matched.map(labelOf),
+          matched: matched.map(labelOf),
+          action: recovered.action,
         },
       };
+    }
   }
+}
+
+/**
+ * Records a failed speech capture for the current question and decides how to continue
+ * (voice again, the full option list, manual input, or another language). Answers are
+ * never changed.
+ */
+export function recordCaptureFailure(
+  context: ConversationContext,
+  state: ConversationState,
+  failure: CaptureFailure,
+): ConversationStep {
+  const asked = currentQuestion(context, state);
+  if (asked === null) return { state, event: { kind: 'nothing_to_confirm' } };
+  const recovered = recover(context, state, decisionQuestion(asked), failure);
+  return {
+    state: recovered.state,
+    event: {
+      kind: 'capture_failed',
+      failure,
+      action: recovered.action,
+      message: captureFailureMessage(
+        failure,
+        recovered.action === 'open_selector' && !hasSelector(decisionQuestion(asked))
+          ? 'manual_input'
+          : recovered.action,
+      ),
+    },
+  };
+}
+
+/** Opens the current question's full approved option list (or manual input) on request. */
+export function openSelector(
+  context: ConversationContext,
+  state: ConversationState,
+): ConversationStep {
+  const asked = currentQuestion(context, state);
+  if (asked === null) return { state, event: { kind: 'nothing_to_confirm' } };
+  return {
+    state: {
+      ...state,
+      fallback: {
+        mode: hasSelector(decisionQuestion(asked)) ? 'selector' : 'manual',
+        reason: 'requested',
+        transcript: state.fallback?.transcript ?? null,
+        unmatched: state.fallback?.unmatched ?? [],
+        candidates: state.fallback?.candidates ?? [],
+      },
+    },
+    event: { kind: 'selector_opened' },
+  };
+}
+
+/**
+ * Closes the option list without choosing. The question stays unanswered; options
+ * already recognised for a multi-choice question are kept.
+ */
+export function closeSelector(state: ConversationState): ConversationStep {
+  return { state: { ...state, fallback: null }, event: { kind: 'selector_closed' } };
 }
 
 /**
@@ -545,6 +807,8 @@ function advance(
     history: state.cursor === null ? state.history : [...state.history, state.cursor],
     skipped,
     paused: false,
+    fallback: null,
+    attempts: NO_ATTEMPTS,
   };
 }
 
@@ -553,7 +817,7 @@ export function confirm(context: ConversationContext, state: ConversationState):
   const asked = currentQuestion(context, state);
   if (asked === null || state.pending === null)
     return { state, event: { kind: 'nothing_to_confirm' } };
-  const checked = offer(context, state, asked, state.pending.value);
+  const checked = offer(context, state, asked, state.pending.value, 'recheck');
   if (checked.event.kind === 'invalid') return checked;
   const target =
     asked.instanceId === null
@@ -579,10 +843,13 @@ export function propose(
   if (asked === null) return { state, event: { kind: 'nothing_to_confirm' } };
   if (value === null || isEmptyAnswer(value))
     return { state: { ...state, pending: null }, event: { kind: 'changed' } };
-  return offer(context, state, asked, value);
+  return offer(context, state, asked, value, 'pick');
 }
 
-/** Discards the pending answer so the question can be answered again. */
+/**
+ * Rejects the pending answer so the question can be answered again. An open option
+ * list stays open, so the same input method is offered again.
+ */
 export function changeAnswer(state: ConversationState): ConversationStep {
   return { state: { ...state, pending: null, partial: null }, event: { kind: 'changed' } };
 }
@@ -598,6 +865,8 @@ export function goBack(state: ConversationState): ConversationStep {
       cursor: previous,
       pending: null,
       partial: null,
+      fallback: null,
+      attempts: NO_ATTEMPTS,
       history: state.history.slice(0, -1),
     },
     event: { kind: 'went_back' },
@@ -612,8 +881,57 @@ export function goTo(state: ConversationState, cursor: Cursor): ConversationStat
     pending: null,
     partial: null,
     paused: false,
+    fallback: null,
+    attempts: NO_ATTEMPTS,
     history: state.cursor === null ? state.history : [...state.history, state.cursor],
   };
+}
+
+/**
+ * Household member records beyond what the count question allows, e.g. after Q10 is
+ * changed from Yes to No, or Q11 is lowered. They are never removed automatically.
+ */
+export function surplusInstances(
+  context: ConversationContext,
+  response: ResponseAnswers,
+): readonly string[] {
+  const expected = expectedInstanceCount(
+    context.definition,
+    response,
+    countApplies(context.definition, response),
+  );
+  if (expected === null || response.instances.length <= expected) return [];
+  return response.instances.map((instance) => instance.id);
+}
+
+/**
+ * Removes one household member record on the user's explicit request. Allowed only
+ * while there are more records than the count question allows.
+ */
+export function removePerson(
+  context: ConversationContext,
+  state: ConversationState,
+  instanceId: string,
+): ConversationStep {
+  if (!surplusInstances(context, state.response).includes(instanceId)) {
+    return {
+      state,
+      event: {
+        kind: 'invalid',
+        message: 'This record cannot be removed: the household answers still include it.',
+      },
+    };
+  }
+  const response = removeInstance(state.response, instanceId);
+  const kept = (cursor: Cursor) => cursor.instanceId !== instanceId;
+  const base: ConversationState = {
+    ...state,
+    cursor: null,
+    history: state.history.filter(kept),
+    skipped: state.skipped.filter((key) => !key.startsWith(`${instanceId}/`)),
+  };
+  const next = advance(context, base, response);
+  return { state: next, event: { kind: 'person_removed', instanceId } };
 }
 
 /** Skips an optional question. Required questions cannot be skipped. */
@@ -698,9 +1016,14 @@ export async function respond(
   utterance: string,
   understanding: AnswerUnderstanding = ruleBasedUnderstanding,
 ): Promise<ConversationStep> {
+  // Any input ends a run of consecutive capture failures.
+  const heard =
+    state.attempts.capture === 0
+      ? state
+      : { ...state, attempts: { ...state.attempts, capture: 0 } };
   const command = parseCommand(utterance, state.pending !== null);
-  if (command !== null) return runCommand(context, state, command);
-  const active = state.paused ? { ...state, paused: false } : state;
+  if (command !== null) return runCommand(context, heard, command);
+  const active = heard.paused ? { ...heard, paused: false } : heard;
   const request = understandingRequest(context, active, utterance);
   if (request === null) return { state: active, event: { kind: 'nothing_to_confirm' } };
   let interpretation: Interpretation;
@@ -710,5 +1033,108 @@ export async function respond(
     // A failing AI provider must not block the survey: fall back to the rules.
     interpretation = interpretAnswer(request);
   }
+  if (
+    understanding !== ruleBasedUnderstanding &&
+    interpretation.status !== 'understood' &&
+    interpretation.status !== 'not_spoken'
+  ) {
+    // Reprocess the same transcript with the deterministic rules before asking the user
+    // to speak again. The result still has to be validated and confirmed.
+    const rules = interpretAnswer(request);
+    if (rules.status === 'understood') interpretation = rules;
+  }
   return applyInterpretation(context, active, interpretation);
+}
+
+// ---------------------------------------------------------------------------
+// Saving and restoring a conversation
+
+/**
+ * Where a conversation stands, saved next to its confirmed answers so it resumes at the
+ * same point after the app is closed. A pending (unconfirmed) answer is not saved: it is
+ * asked for again.
+ */
+export interface SavedConversation {
+  readonly format: 1;
+  readonly cursor: Cursor | null;
+  readonly history: readonly Cursor[];
+  readonly skipped: readonly string[];
+  readonly partial: readonly string[] | null;
+  readonly fallback: FallbackState | null;
+  readonly attempts: Attempts;
+  readonly paused: boolean;
+}
+
+export function saveConversation(state: ConversationState): SavedConversation {
+  return {
+    format: 1,
+    cursor: state.cursor,
+    history: state.history,
+    skipped: state.skipped,
+    partial: state.partial,
+    fallback: state.fallback,
+    attempts: state.attempts,
+    paused: state.paused,
+  };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isStringList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');
+const isCount = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
+
+function asCursor(value: unknown): Cursor | null {
+  if (!isRecord(value) || typeof value.questionId !== 'string') return null;
+  if (value.instanceId !== null && typeof value.instanceId !== 'string') return null;
+  return { questionId: value.questionId, instanceId: value.instanceId };
+}
+
+function asFallback(value: unknown): FallbackState | null {
+  if (!isRecord(value) || (value.mode !== 'selector' && value.mode !== 'manual')) return null;
+  if (typeof value.reason !== 'string') return null;
+  if (!isStringList(value.unmatched) || !isStringList(value.candidates)) return null;
+  return {
+    mode: value.mode,
+    reason: value.reason as FallbackState['reason'],
+    transcript: typeof value.transcript === 'string' ? value.transcript : null,
+    unmatched: value.unmatched,
+    candidates: value.candidates,
+  };
+}
+
+/**
+ * Resumes a conversation from its confirmed answers and saved position. Anything in the
+ * saved position that no longer fits the answers (a question that does not apply, an
+ * unknown record) is dropped, and the conversation starts at the first open question
+ * instead. Answers are never changed by restoring.
+ */
+export function restoreConversation(
+  context: ConversationContext,
+  response: ResponseAnswers,
+  saved: unknown,
+): ConversationState {
+  const fresh = startConversation(context, response);
+  if (!isRecord(saved) || saved.format !== 1) return fresh;
+  const steps = listSteps(context.definition, fresh.response);
+  const exists = (cursor: Cursor | null): cursor is Cursor =>
+    cursor !== null && steps.some((step) => sameCursor(step, cursor));
+  const cursor = asCursor(saved.cursor);
+  if (!exists(cursor)) return fresh;
+  const history = Array.isArray(saved.history) ? saved.history.map(asCursor).filter(exists) : [];
+  const attempts = isRecord(saved.attempts) ? saved.attempts : {};
+  return {
+    ...fresh,
+    cursor,
+    history,
+    skipped: isStringList(saved.skipped) ? saved.skipped : [],
+    partial: isStringList(saved.partial) ? saved.partial : null,
+    fallback: asFallback(saved.fallback),
+    attempts: {
+      capture: isCount(attempts.capture) ? (attempts.capture as number) : 0,
+      understanding: isCount(attempts.understanding) ? (attempts.understanding as number) : 0,
+      validation: isCount(attempts.validation) ? (attempts.validation as number) : 0,
+    },
+    paused: saved.paused === true,
+  };
 }

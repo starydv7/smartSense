@@ -40,6 +40,35 @@ const libraryPermission: PermissionDefinition = {
 };
 
 /**
+ * Image rules of the existing backend (`CONSTANTS` in `surveyRowsController (4).js`):
+ * JPEG, PNG or WebP, at most 5 MB. Checked on the phone so a photo that the server would
+ * refuse is caught while the prescription is still at hand.
+ */
+export const PRESCRIPTION_IMAGE_TYPES: readonly string[] = [
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+];
+export const MAX_PRESCRIPTION_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/** Returns a problem with the image, or `null` when the server would accept it. */
+export function checkPrescriptionImage(image: {
+  readonly mimeType: string;
+  readonly size: number | null;
+}): string | null {
+  if (!PRESCRIPTION_IMAGE_TYPES.includes(image.mimeType))
+    return 'This file type cannot be uploaded. Use a JPEG, PNG or WebP photo.';
+  if (image.size !== null && image.size > MAX_PRESCRIPTION_IMAGE_BYTES)
+    return 'The photo is larger than 5 MB. Please take it again.';
+  if (image.size === 0) return 'The photo is empty. Please take it again.';
+  return null;
+}
+
+const extensionFor = (mimeType: string) =>
+  mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+
+/**
  * Camera and gallery access for photo questions. Permission is requested only when the
  * user chooses to take or pick a photo. The picked image is copied into the app's private
  * documents folder so the draft keeps working after the picker's cache is cleared.
@@ -66,11 +95,19 @@ export const photoServices: PhotoServices = {
     const asset = result.canceled ? undefined : result.assets[0];
     if (asset === undefined) return null;
 
+    const mimeType = asset.mimeType ?? 'image/jpeg';
+    const before = checkPrescriptionImage({ mimeType, size: asset.fileSize ?? null });
+    if (before !== null) throw new AppError('VALIDATION', before);
+
     const folder = new Directory(Paths.document, 'prescriptions');
     folder.create({ idempotent: true, intermediates: true });
-    const mimeType = asset.mimeType ?? 'image/jpeg';
-    const target = new File(folder, `${randomUUID()}.${mimeType === 'image/png' ? 'png' : 'jpg'}`);
+    const target = new File(folder, `${randomUUID()}.${extensionFor(mimeType)}`);
     await new File(asset.uri).copy(target);
+    const after = checkPrescriptionImage({ mimeType, size: target.size });
+    if (after !== null) {
+      target.delete();
+      throw new AppError('VALIDATION', after);
+    }
     return { uri: target.uri, mimeType };
   },
 };

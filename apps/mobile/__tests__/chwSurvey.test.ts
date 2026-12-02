@@ -141,7 +141,7 @@ describe('CHW questionnaire definition', () => {
       Q23: 'medicine_name',
       Q24: 'antibiotic_names',
       Q25: 'medicine_name_without_prescription',
-      Q26: null,
+      Q26: 'self_medicine_name',
       Q27: 'completed_course',
       Q28: 'stop_reason',
       Q28_other: 'stop_reason_other',
@@ -224,9 +224,14 @@ describe('household conversation', () => {
       s = await answer(s, id, input);
     s = await answer(s, 'Q4', { pick: '2026-01-15' });
     s = await answer(s, 'Q5', 'Karnataka');
-    s = await answer(s, 'Q6', 'Bengaluru Urban');
-    // Hunsur belongs to Mysuru, not Bengaluru Urban.
-    expect((await respond(context, s, 'Hunsur')).event).toMatchObject({ kind: 'unmatched' });
+    const q6 = s;
+    s = await answer(s, 'Q6', 'Mysuru');
+    // Mysuru has a taluk list: a taluk from elsewhere is not in it.
+    expect((await respond(context, s, 'Anekal')).event).toMatchObject({ kind: 'unmatched' });
+    // Bengaluru Urban has no taluks in the list: the spoken name is written as said.
+    s = await answer(q6, 'Q6', 'Bengaluru Urban');
+    s = await answer(s, 'Q7', 'Anekal');
+    expect(s.response.shared.Q7).toBe('Anekal');
   });
 
   it('Q10 = No skips Q11, runs no individual loop, and submits 0', async () => {
@@ -456,28 +461,43 @@ describe('data integrity', () => {
     expect(resumed.response.shared).toEqual({ Q1: 'A1', Q2: '42' });
   });
 
-  it('reports Q26 as answered but not submitted (no field in the contract)', async () => {
-    let s = await answer(
-      await (async () => {
-        let t = await household(startConversation(context, empty), 'yes', '1');
-        t = await answer(t, 'Q12', 'A');
-        t = await answer(t, 'Q13', '30');
-        t = await answer(t, 'Q14', 'female');
-        t = await answer(t, 'Q15', 'farmer');
-        t = runCommand(context, t, 'skip').state;
-        t = await answer(t, 'Q17', 'fever');
-        t = runCommand(context, t, 'skip').state;
-        return answer(t, 'Q19', 'yes');
-      })(),
-      'Q20',
-      'self',
-    );
-    s = await answer(s, 'Q23', 'syrup');
-    s = await answer(s, 'Q24', 'amoxicillin');
-    s = await answer(s, 'Q25', 'yes');
+  const toQ25 = async () => {
+    let t = await household(startConversation(context, empty), 'yes', '1');
+    t = await answer(t, 'Q12', 'A');
+    t = await answer(t, 'Q13', '30');
+    t = await answer(t, 'Q14', 'female');
+    t = await answer(t, 'Q15', 'farmer');
+    t = runCommand(context, t, 'skip').state;
+    t = await answer(t, 'Q17', 'fever');
+    t = runCommand(context, t, 'skip').state;
+    t = await answer(t, 'Q19', 'yes');
+    t = await answer(t, 'Q20', 'self');
+    t = await answer(t, 'Q23', 'syrup');
+    return answer(t, 'Q24', 'amoxicillin');
+  };
+
+  // QA-Q26-01: regression for the old app sending Q23's medicine_name in place of Q26.
+  it('submits Q26 as self_medicine_name, independent of Q23 medicine_name', async () => {
+    let s = await answer(await toQ25(), 'Q25', 'yes');
     s = await answer(s, 'Q26', 'cough syrup');
     const payload = await buildPayload(chwQuestionnaire, s.response, { catalogs: testCatalogs });
-    expect(payload.unmapped).toEqual([{ questionId: 'Q26', instanceId: 'person-1' }]);
-    expect(payload.instances[0]?.fields.medicine_name).toBe('syrup');
+    expect(payload.unmapped).toEqual([]);
+    expect(payload.instances[0]?.fields).toMatchObject({
+      medicine_name: 'syrup',
+      medicine_name_without_prescription: true,
+      self_medicine_name: 'cough syrup',
+    });
+    const [record] = toRecords(chwQuestionnaire, payload);
+    expect(record?.medicine_name).toBe('syrup');
+    expect(record?.self_medicine_name).toBe('cough syrup');
+  });
+
+  // QA-Q26-02
+  it('does not submit Q26 when Q25 = No, and keeps Q23', async () => {
+    const s = await answer(await toQ25(), 'Q25', 'no');
+    const fields = (await buildPayload(chwQuestionnaire, s.response, { catalogs: testCatalogs }))
+      .instances[0]?.fields;
+    expect(fields).toMatchObject({ medicine_name: 'syrup' });
+    expect(fields).not.toHaveProperty('self_medicine_name');
   });
 });

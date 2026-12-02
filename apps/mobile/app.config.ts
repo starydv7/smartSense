@@ -53,4 +53,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Generates route types into .expo/types so `router.push` and `<Link>` hrefs are checked.
     typedRoutes: true,
   },
+  // EAS Build project (account "starydv7"). EAS cannot write this into a dynamic config itself.
+  owner: 'starydv7',
+  extra: {
+    ...config.extra,
+    eas: { projectId: '9ce22790-4c9c-4245-8cb6-2f3a3ec0d931' },
+  },
 });

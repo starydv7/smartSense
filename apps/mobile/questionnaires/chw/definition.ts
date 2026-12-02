@@ -20,7 +20,8 @@ export const chwQuestionnaire = defineQuestionnaire(
   {
     schemaVersion: 1,
     id: 'chw-amr-survey',
-    version: 1,
+    // v2: Q26 is submitted as `self_medicine_name` instead of not at all.
+    version: 2,
     title: 'CHW household survey',
     yesNoLabels: { yes: { label: 'Yes', labelKn: 'ಹೌದು' }, no: { label: 'No', labelKn: 'ಇಲ್ಲ' } },
     repeat: {
@@ -336,13 +337,16 @@ export const chwQuestionnaire = defineQuestionnaire(
             dbKey: 'medicine_name_without_prescription',
           },
           {
-            // No DB key: the supplied specification gives none, and the existing API's
-            // survey_rows contract has no column for it. See the Milestone 4 report.
+            // Q26 has its own field, independent of Q23 (`medicine_name`). The old app sent
+            // Q23's value instead (known defect). `self_medicine_name` is the column the
+            // existing backend uses in `individual_survey`; `survey_rows` has no column for
+            // it yet, so that endpoint drops it (see docs/API_CONTRACT.md).
             id: 'Q26',
             type: 'text',
             label: 'Name of medicine taken without prescription',
             required: true,
             visibleWhen: { question: 'Q25', op: 'equals', value: true },
+            dbKey: 'self_medicine_name',
           },
         ],
       },

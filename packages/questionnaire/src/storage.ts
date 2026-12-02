@@ -70,6 +70,28 @@ export function questionnaireMigration(version: number): Migration {
   };
 }
 
+/**
+ * Adds the table that keeps where each draft's conversation stands (current question,
+ * history, open fallback, retry counters), saved in the same transaction as the
+ * answers. Needs {@link questionnaireMigration} first.
+ */
+export function conversationSessionMigration(version: number): Migration {
+  return {
+    version,
+    name: 'create conversation sessions table',
+    async up(tx) {
+      await tx.exec(`
+        CREATE TABLE conversation_sessions (
+          response_id TEXT PRIMARY KEY NOT NULL
+            REFERENCES questionnaire_responses(id) ON DELETE CASCADE,
+          state TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+    },
+  };
+}
+
 interface DefinitionRow {
   readonly id: string;
   readonly questionnaireId: string;
@@ -153,6 +175,11 @@ export interface ResponseRecord {
 export interface DraftSnapshot {
   readonly answers: ResponseAnswers;
   readonly position: PageRef | null;
+  /**
+   * Where the conversation stands (see `saveConversation`). Saved atomically with the
+   * answers; needs {@link conversationSessionMigration}.
+   */
+  readonly conversation?: unknown;
 }
 
 export interface ResponseWithDefinition {
@@ -205,6 +232,8 @@ export interface ResponseStore {
   /** Replaces a draft's answers and position. Rejects completed responses (`not_editable`). */
   saveDraft(id: string, snapshot: DraftSnapshot): Promise<ResponseRecord>;
   getResponse(id: string): Promise<ResponseRecord | null>;
+  /** The saved conversation position of a draft, or `null`. Needs {@link conversationSessionMigration}. */
+  getConversation(id: string): Promise<unknown>;
   /** The response plus the definition version it was created with. */
   openResponse(id: string): Promise<ResponseWithDefinition>;
   /** Most recently updated first. */
@@ -448,18 +477,41 @@ export function createResponseStore({
           throw errorWithIssues('invalid_answers', 'Invalid position', [
             { path: 'position', message: issue },
           ]);
-        return toRecord(
+        const at = timestamp();
+        const record = toRecord(
           await createRepository(tx, responsesTable).update(id, {
             answers,
             position: snapshot.position,
-            updatedAt: timestamp(),
+            updatedAt: at,
           }),
         );
+        if (snapshot.conversation !== undefined) {
+          await tx.run(
+            `INSERT INTO conversation_sessions (response_id, state, updated_at) VALUES (?, ?, ?)
+             ON CONFLICT (response_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+            [id, JSON.stringify(snapshot.conversation), at],
+          );
+        }
+        return record;
       }),
 
     getResponse: async (id) => {
       const row = await createRepository(database, responsesTable).findById(id);
       return row === null ? null : toRecord(row);
+    },
+
+    getConversation: async (id) => {
+      const row = await database.first<{ state: string }>(
+        'SELECT state FROM conversation_sessions WHERE response_id = ? LIMIT 1',
+        [id],
+      );
+      if (row === null) return null;
+      try {
+        return JSON.parse(row.state) as unknown;
+      } catch {
+        // A damaged position is not fatal: the conversation restarts at the first open question.
+        return null;
+      }
     },
 
     openResponse: (id) =>

@@ -144,7 +144,10 @@ function firstViolation(
     case 'single_choice':
     case 'multi_choice': {
       const options = resolveOptions(question, answersInScope, catalogs);
-      const known = (item: string) => options.some((option) => option.value === item);
+      // No list available (master data not loaded yet): the answer is free text, as said.
+      const freeText = options.length === 0;
+      const known = (item: string) =>
+        freeText ? item.trim() !== '' : options.some((option) => option.value === item);
       if (question.type === 'single_choice') return known(value as string) ? null : 'option';
       const selected = value as readonly string[];
       if (new Set(selected).size !== selected.length || !selected.every(known)) return 'option';

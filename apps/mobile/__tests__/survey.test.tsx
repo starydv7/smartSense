@@ -7,6 +7,7 @@ import {
   ConversationalSurvey,
   type ConversationContext,
   type ResponseAnswers,
+  SpeechRecognitionError,
   type SpeechRecognizer,
 } from '@smartsense/questionnaire';
 import { ThemeProvider } from '@smartsense/ui';
@@ -91,6 +92,10 @@ describe('ConversationalSurvey', () => {
     expect(onAnswersChange).toHaveBeenLastCalledWith({
       answers: { shared: { Q1: 'A102' }, instances: [] },
       position: { sectionId: 'household', instanceId: null },
+      conversation: expect.objectContaining({
+        format: 1,
+        cursor: { questionId: 'Q2', instanceId: null },
+      }),
     });
   });
 
@@ -259,11 +264,240 @@ describe('ConversationalSurvey', () => {
   });
 });
 
+/** Household done with one person answered up to Q16, so Q17 (symptoms) is next. */
+const atSymptoms: ResponseAnswers = {
+  shared: { ...almostDone.shared, Q8: 'Town', Q10: true, Q11: 1 },
+  instances: [
+    {
+      id: 'p1',
+      answers: { Q12: 'Lakshmi', Q13: 30, Q14: 'Female', Q15: 'Farmer', Q16: false },
+    },
+  ],
+};
+const withOccupation: ConversationContext = {
+  ...context,
+  catalogs: { ...catalogs, occupations: [{ value: 'Farmer', label: 'Farmer' }] },
+};
+
+describe('automatic fallback and recovery in the conversation', () => {
+  // QA-UI-FB-01
+  it('opens the full approved list automatically when an answer matches no option', async () => {
+    const onPhaseError = jest.fn();
+    const phases: string[] = [];
+    await render(
+      wrap(
+        <ConversationalSurvey
+          context={context}
+          initialAnswers={{
+            shared: { Q1: 'A1', Q2: '1', Q3: 'Ravi', Q4: '2026-01-15' },
+            instances: [],
+          }}
+          onAnswersChange={jest.fn()}
+          onComplete={jest.fn()}
+          onPhaseError={onPhaseError}
+          onPhaseChange={(phase) => phases.push(phase)}
+        />,
+      ),
+    );
+    expect(screen.getByText(/^State\?/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('fallback-selector')).toBeNull();
+    await send('Goa');
+    expect(
+      await screen.findByText(
+        'I could not match "goa" to any option. Please choose from the full list below, or say it again.',
+      ),
+    ).toBeOnTheScreen();
+    const selector = within(screen.getByTestId('fallback-selector'));
+    expect(selector.getByText('Heard: "Goa"')).toBeOnTheScreen();
+    expect(screen.getByTestId('survey-phase')).toHaveTextContent('FALLBACK_SELECTOR_OPEN');
+    await fireEvent.press(selector.getByRole('checkbox', { name: 'Karnataka / ಕರ್ನಾಟಕ' }));
+    expect(screen.getByText(/I understood: Karnataka \/ ಕರ್ನಾಟಕ/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Yes, correct' }));
+    expect(screen.getByText(/^Thank you\. District\?/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('fallback-selector')).toBeNull();
+    expect(phases).toEqual(
+      expect.arrayContaining(['NORMALIZING', 'FALLBACK_SELECTOR_OPEN', 'AWAITING_CONFIRMATION']),
+    );
+    expect(onPhaseError).not.toHaveBeenCalled();
+  });
+
+  // QA-UI-FREE-01
+  it('a question whose list is empty takes the spoken answer as written', async () => {
+    await render(
+      wrap(
+        <ConversationalSurvey
+          context={context}
+          initialAnswers={{
+            ...atSymptoms,
+            instances: [{ id: 'p1', answers: { Q12: 'Lakshmi', Q13: 30, Q14: 'Female' } }],
+          }}
+          onAnswersChange={jest.fn()}
+          onComplete={jest.fn()}
+        />,
+      ),
+    );
+    expect(
+      screen.getByText(/Occupation\? Say the name; it will be written down as you say it\./),
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId('free-text-choice')).toBeOnTheScreen();
+    await send('ರೈತ');
+    expect(await screen.findByText(/I understood: ರೈತ\. Is that correct\?/)).toBeOnTheScreen();
+  });
+
+  // QA-UI-MS-01
+  it('keeps recognised symptoms ticked in the full list and asks about the rest', async () => {
+    await render(
+      wrap(
+        <ConversationalSurvey
+          context={withOccupation}
+          initialAnswers={atSymptoms}
+          onAnswersChange={jest.fn()}
+          onComplete={jest.fn()}
+        />,
+      ),
+    );
+    expect(screen.getByText(/Symptoms \(tick all that apply\)\?/)).toBeOnTheScreen();
+    await send('fever and pet mein jalan');
+    expect(
+      await screen.findByText(
+        'I got Fever (>38.3°C or >101°F) / ಜ್ವರ. I could not match "pet mein jalan" to any option. Please choose from the full list below, or say it again.',
+      ),
+    ).toBeOnTheScreen();
+    const selector = within(screen.getByTestId('fallback-selector'));
+    // All 28 options are listed, with search.
+    expect(selector.getAllByRole('checkbox')).toHaveLength(28);
+    expect(selector.getByLabelText('Search')).toBeOnTheScreen();
+    expect(
+      selector.getByRole('checkbox', { name: 'Fever (>38.3°C or >101°F) / ಜ್ವರ' }),
+    ).toBeChecked();
+    expect(
+      selector.getByRole('checkbox', { name: 'Abdominal pain / ಹೊಟ್ಟೆ ನೋವು' }),
+    ).not.toBeChecked();
+    await fireEvent.press(selector.getByRole('checkbox', { name: 'Headache / ತಲೆನೋವು' }));
+    expect(
+      screen.getByText(/I understood: Fever \(>38\.3°C or >101°F\) \/ ಜ್ವರ, Headache \/ ತಲೆನೋವು/),
+    ).toBeOnTheScreen();
+  });
+
+  // QA-UI-FB-02
+  it('closing the list keeps the question open', async () => {
+    await render(
+      wrap(
+        <ConversationalSurvey
+          context={withOccupation}
+          initialAnswers={atSymptoms}
+          onAnswersChange={jest.fn()}
+          onComplete={jest.fn()}
+        />,
+      ),
+    );
+    await send('pet mein jalan');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Close list' }));
+    expect(
+      screen.getByText('The list is closed. This question is still not answered.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('fallback-selector')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show all options' }));
+    expect(screen.getByTestId('fallback-selector')).toBeOnTheScreen();
+  });
+
+  // QA-UI-REC-01
+  it('hands-free stops listening after two silent turns and offers typing; Speak still works', async () => {
+    const listen = jest.fn(async () => null);
+    const recognizer: SpeechRecognizer = { isAvailable: async () => true, listen, stop: jest.fn() };
+    await render(
+      wrap(
+        <ConversationalSurvey
+          context={context}
+          initialAnswers={{ shared: {}, instances: [] }}
+          onAnswersChange={jest.fn()}
+          onComplete={jest.fn()}
+          recognizer={recognizer}
+          handsFree
+        />,
+      ),
+    );
+    expect(
+      await screen.findByText(
+        'I did not hear anything. Please type the answer or use the control below. You can still tap "Speak" to try again.',
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText('I did not hear anything. Please say the answer again.'),
+    ).toBeOnTheScreen();
+    expect(listen).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('survey-phase')).toHaveTextContent('AWAITING_MANUAL_INPUT');
+
+    listen.mockResolvedValueOnce('A5' as never);
+    await fireEvent.press(screen.getByRole('button', { name: 'Speak' }));
+    expect(await screen.findByText(/I understood: A5/)).toBeOnTheScreen();
+  });
+
+  // QA-UI-REC-02
+  it('microphone permission denied stops hands-free at once with its own message', async () => {
+    const listen = jest.fn(async () => {
+      throw new SpeechRecognitionError('permission_denied');
+    });
+    const recognizer: SpeechRecognizer = { isAvailable: async () => true, listen, stop: jest.fn() };
+    await render(
+      wrap(
+        <ConversationalSurvey
+          context={context}
+          initialAnswers={{ shared: {}, instances: [] }}
+          onAnswersChange={jest.fn()}
+          onComplete={jest.fn()}
+          recognizer={recognizer}
+          handsFree
+        />,
+      ),
+    );
+    expect(await screen.findByText(/^Microphone permission was not given\./)).toBeOnTheScreen();
+    expect(listen).toHaveBeenCalledTimes(1);
+  });
+
+  // QA-UI-RM-01
+  it('offers explicit removal of a person record that the household answers no longer include', async () => {
+    const onComplete = jest.fn(async () => 'pending_sync' as const);
+    await render(
+      wrap(
+        <ConversationalSurvey
+          context={withOccupation}
+          initialAnswers={{
+            shared: { ...almostDone.shared, Q8: 'Town', Q10: false },
+            instances: [{ id: 'p1', answers: { Q12: 'Lakshmi' } }],
+          }}
+          onAnswersChange={jest.fn()}
+          onComplete={onComplete}
+        />,
+      ),
+    );
+    expect(
+      screen.getByText(/This answer means 0 household member record\(s\), but 1 exist\./),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Confirm all answers' })).toBeDisabled();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Remove Household member 1 · Lakshmi' }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Yes, remove this person' }));
+    expect(screen.getByText('That household member record was removed.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('survey-review-p1')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm all answers' }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    expect(
+      await screen.findByText(
+        'The survey is saved on this phone and will be sent when syncing is possible.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId('survey-phase')).toHaveTextContent('PENDING_SYNC');
+  });
+});
+
 describe('survey screen', () => {
   beforeEach(() => useAppStore.setState(useAppStore.getInitialState(), true));
 
-  it('runs the conversation from the home screen without writing anything to the database', async () => {
-    await renderRouter(
+  // QA-PERSIST-01
+  it('saves each confirmed answer on the phone and resumes at the same question after a restart', async () => {
+    const app = await renderRouter(
       { _layout: RootLayout, index: HomeScreen, survey: SurveyScreen },
       { initialUrl: '/' },
     );
@@ -272,6 +506,26 @@ describe('survey screen', () => {
     await send('A9');
     await send('yes');
     expect(await screen.findByText('Thank you. Family ID?')).toBeOnTheScreen();
-    await expect(questionnaireStore.listResponses()).resolves.toEqual([]);
+
+    await waitFor(async () => {
+      const drafts = await questionnaireStore.listResponses({ status: 'draft' });
+      expect(drafts).toHaveLength(1);
+      expect(drafts[0]?.answers.shared).toEqual({ Q1: 'A9' });
+      await expect(questionnaireStore.getConversation(drafts[0]?.id ?? '')).resolves.toMatchObject({
+        cursor: { questionId: 'Q2', instanceId: null },
+      });
+    });
+
+    // Close the screen (as if the app were killed) and open it again.
+    await app.unmount();
+    await renderRouter(
+      { _layout: RootLayout, index: HomeScreen, survey: SurveyScreen },
+      { initialUrl: '/survey' },
+    );
+    expect(
+      await screen.findByText("Welcome back. Let's continue the survey where we left off."),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Family ID?')).toBeOnTheScreen();
+    await expect(questionnaireStore.listResponses({ status: 'draft' })).resolves.toHaveLength(1);
   });
 });

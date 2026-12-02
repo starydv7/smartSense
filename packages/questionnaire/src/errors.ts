@@ -10,6 +10,7 @@ import type { AnswerError } from './validation';
  * - `not_found`: the response or definition does not exist.
  * - `not_editable`: the response is completed; reopen it before changing answers.
  * - `invalid_import`: import data is malformed or incompatible.
+ * - `invalid_transition`: a survey phase change that the state machine does not allow.
  */
 export type QuestionnaireErrorKind =
   | 'invalid_definition'
@@ -18,7 +19,8 @@ export type QuestionnaireErrorKind =
   | 'version_conflict'
   | 'not_found'
   | 'not_editable'
-  | 'invalid_import';
+  | 'invalid_import'
+  | 'invalid_transition';
 
 /** One structural problem. `path` locates it, e.g. `sections[0].questions[2].type`. */
 export interface Issue {

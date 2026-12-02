@@ -68,12 +68,19 @@ export interface QuestionFieldProps {
   readonly readOnly?: boolean;
   /** Focuses text inputs when mounted, e.g. after jumping to this question. */
   readonly autoFocus?: boolean;
+  /**
+   * Shows every approved option as an open list (with search for long lists) instead of
+   * a dropdown or a capped search. Used when a spoken answer could not be matched.
+   */
+  readonly expanded?: boolean;
 }
 
 /** Above this many options, single choices render as a dropdown instead of a radio list. */
 const maxRadioOptions = 5;
 /** Search results shown at once in searchable lists. */
 const maxSearchResults = 30;
+/** Expanded lists longer than this get a search box. */
+const searchFrom = 8;
 
 interface UnknownQuestion {
   readonly id: string;
@@ -104,18 +111,6 @@ export function UnsupportedQuestion({ question }: { readonly question: UnknownQu
   );
 }
 
-/** Explains that a master list has not been loaded, instead of showing an empty control. */
-function MissingOptions({ question }: { readonly question: Question }) {
-  return (
-    <FormField label={question.label} required={question.required === true}>
-      <Text color="danger" accessibilityRole="alert">
-        The option list for this question is not available. It cannot be answered until the list is
-        loaded.
-      </Text>
-    </FormField>
-  );
-}
-
 function ReadOnlyAnswer({
   question,
   value,
@@ -142,12 +137,15 @@ function SearchableChoice({
   multiple,
   disabled,
   onToggle,
+  showAll = false,
 }: {
   readonly options: readonly ChoiceOption[];
   readonly selected: readonly string[];
   readonly multiple: boolean;
   readonly disabled: boolean;
   readonly onToggle: (value: string) => void;
+  /** Lists every match instead of the first {@link maxSearchResults}. */
+  readonly showAll?: boolean;
 }) {
   const { spacing } = useTheme();
   const [query, setQuery] = useState('');
@@ -158,7 +156,7 @@ function SearchableChoice({
       option.label.toLowerCase().includes(needle) ||
       (option.labelKn?.includes(query.trim()) ?? false),
   );
-  const shown = matches.slice(0, maxSearchResults);
+  const shown = showAll ? matches : matches.slice(0, maxSearchResults);
   return (
     <View style={{ gap: spacing.xs }}>
       <TextField
@@ -244,8 +242,13 @@ function PhotoField({
           reviewed: false,
         });
       }
-    } catch {
-      setProblem('The photo could not be saved. Please try again.');
+    } catch (error) {
+      // Photo services throw user-facing messages (permission, file type, size).
+      setProblem(
+        error instanceof Error && error.message !== ''
+          ? error.message
+          : 'The photo could not be saved. Please try again.',
+      );
     } finally {
       setBusy(null);
     }
@@ -389,6 +392,7 @@ export function QuestionField({
   disabled = false,
   readOnly = false,
   autoFocus = false,
+  expanded = false,
 }: QuestionFieldProps) {
   if (readOnly) return <ReadOnlyAnswer question={question} value={value} options={options} />;
 
@@ -429,6 +433,16 @@ export function QuestionField({
         const range = Array.from({ length: question.max - question.min + 1 }, (_, i) =>
           String((question.min as number) + i),
         );
+        if (expanded) {
+          return (
+            <RadioGroup
+              {...chrome}
+              options={range.map((n) => ({ value: n, label: n, disabled }))}
+              value={typeof value === 'number' ? String(value) : null}
+              onChange={(choice) => onChange(Number(choice))}
+            />
+          );
+        }
         return (
           <Select
             {...chrome}
@@ -472,9 +486,19 @@ export function QuestionField({
         />
       );
     case 'single_choice': {
-      if (options.length === 0) return <MissingOptions question={question} />;
+      if (options.length === 0) {
+        // No list loaded yet: the answer is written as given.
+        return (
+          <TextField
+            {...chrome}
+            helperText="No list is loaded yet. Write the answer as given."
+            value={typeof value === 'string' ? value : ''}
+            onChangeText={(text) => onChange(text.trim() === '' ? null : text)}
+          />
+        );
+      }
       const current = typeof value === 'string' ? value : null;
-      if (question.searchable === true) {
+      if (question.searchable === true || (expanded && options.length > searchFrom)) {
         return (
           <FormField {...chrome}>
             {current === null ? null : (
@@ -485,12 +509,13 @@ export function QuestionField({
               selected={current === null ? [] : [current]}
               multiple={false}
               disabled={disabled}
+              showAll={expanded}
               onToggle={(choice) => onChange(choice === current ? null : choice)}
             />
           </FormField>
         );
       }
-      return options.length > maxRadioOptions ? (
+      return options.length > maxRadioOptions && !expanded ? (
         <Select
           {...chrome}
           {...placeholder}
@@ -503,7 +528,23 @@ export function QuestionField({
       );
     }
     case 'multi_choice': {
-      if (options.length === 0) return <MissingOptions question={question} />;
+      if (options.length === 0) {
+        // No list loaded yet: comma-separated names, written as given.
+        return (
+          <TextField
+            {...chrome}
+            helperText="No list is loaded yet. Write the names separated by commas."
+            value={Array.isArray(value) ? value.join(', ') : ''}
+            onChangeText={(text) => {
+              const items = text
+                .split(',')
+                .map((item) => item.trim())
+                .filter((item) => item !== '');
+              onChange(items.length === 0 ? null : [...new Set(items)]);
+            }}
+          />
+        );
+      }
       const selected = Array.isArray(value) ? value : [];
       const toggle = (choice: string) =>
         onChange(
@@ -513,7 +554,7 @@ export function QuestionField({
         );
       return (
         <FormField {...chrome}>
-          {question.searchable === true ? (
+          {question.searchable === true || (expanded && options.length > searchFrom) ? (
             <>
               {selected.length === 0 ? null : (
                 <Text>{`Selected: ${formatAnswer(question, selected, options)}`}</Text>
@@ -523,6 +564,7 @@ export function QuestionField({
                 selected={selected}
                 multiple
                 disabled={disabled}
+                showAll={expanded}
                 onToggle={toggle}
               />
             </>

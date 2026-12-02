@@ -1,11 +1,12 @@
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 
-import { AppError } from '@smartsense/core';
-import type {
-  SpeechRecognizer,
-  SpeechSynthesizer,
-  SurveyLanguage,
+import {
+  type CaptureFailure,
+  SpeechRecognitionError,
+  type SpeechRecognizer,
+  type SpeechSynthesizer,
+  type SurveyLanguage,
 } from '@smartsense/questionnaire';
 
 /**
@@ -38,7 +39,28 @@ async function isInstalledOnDevice(language: SurveyLanguage): Promise<boolean> {
   }
 }
 
-const quietErrors = new Set(['no-speech', 'speech-timeout', 'aborted', 'nomatch']);
+/**
+ * Recognizer error codes (expo-speech-recognition, after the Web Speech API) by failure
+ * kind. `null` means "nothing was heard". Unknown codes are `stt_failure`.
+ */
+const failureByCode: Readonly<Record<string, CaptureFailure | null>> = {
+  'no-speech': null,
+  'speech-timeout': null,
+  aborted: null,
+  nomatch: 'empty_transcript',
+  'not-allowed': 'permission_denied',
+  'service-not-allowed': 'permission_denied',
+  network: 'network',
+  'language-not-supported': 'language_unsupported',
+  'audio-capture': 'stt_failure',
+  busy: 'stt_failure',
+  client: 'stt_failure',
+};
+
+/** Classifies a recognizer error code. Exported for tests. */
+export function classifyRecognizerError(code: string): CaptureFailure | null {
+  return code in failureByCode ? (failureByCode[code] ?? null) : 'stt_failure';
+}
 
 /**
  * Speech-to-text with the phone's built-in recognizer (English `en-IN`, Kannada `kn-IN`).
@@ -58,35 +80,23 @@ export const deviceRecognizer: SpeechRecognizer = {
 
   async listen(language) {
     const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-    if (!permission.granted) {
-      throw new AppError(
-        'PERMISSION_DENIED',
-        'Microphone permission was not given. Please type the answer instead.',
-      );
-    }
+    if (!permission.granted) throw new SpeechRecognitionError('permission_denied');
     const onDevice = await isInstalledOnDevice(language);
 
     return new Promise<string | null>((resolve, reject) => {
+      /** `null` until a result arrives; `''` when results came back with no words. */
       let transcript: string | null = null;
       const subscriptions = [
         ExpoSpeechRecognitionModule.addListener('result', (event) => {
-          const best = event.results[0]?.transcript.trim();
-          if (best !== undefined && best !== '') transcript = best;
+          const best = event.results[0]?.transcript.trim() ?? '';
+          if (best !== '' || transcript === null) transcript = best;
         }),
         ExpoSpeechRecognitionModule.addListener('error', (event) => {
           finish();
-          if (quietErrors.has(event.error)) resolve(null);
-          else if (event.error === 'language-not-supported') {
-            reject(
-              new AppError(
-                'UNSUPPORTED',
-                'This phone cannot recognise speech in this language. Try the other language or type the answer.',
-              ),
-            );
-          } else
-            reject(
-              new AppError('UNKNOWN', 'Voice input failed. Please try again or type the answer.'),
-            );
+          const failure = classifyRecognizerError(event.error);
+          if (failure === null) resolve(transcript);
+          else if (failure === 'empty_transcript') resolve('');
+          else reject(new SpeechRecognitionError(failure, event.error));
         }),
         ExpoSpeechRecognitionModule.addListener('end', () => {
           finish();
